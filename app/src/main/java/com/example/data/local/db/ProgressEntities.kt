@@ -38,10 +38,20 @@ data class JourneyMetaEntity(
     val lastUnitId: String = "U01",
     val lastStageId: String = "U01_S1",
     val totalStars: Int = 0,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val goldCoins: Int = 0,
+    val dailyGoalDate: String = "",
+    val dailyLessonsCompleted: Int = 0,
+    val dailyGoalTarget: Int = DEFAULT_DAILY_GOAL_TARGET,
+    val dailyGoalBonusClaimed: Boolean = false,
+    val celebrationAudioEnabled: Boolean = true
 ) {
     companion object {
-        const val CURRENT_PROGRESS_SCHEMA_VERSION = 4
+        const val CURRENT_PROGRESS_SCHEMA_VERSION = 5
+        const val DEFAULT_DAILY_GOAL_TARGET = 2
+        const val COINS_PER_CORRECT_ANSWER = 5
+        const val COINS_PER_STAGE_COMPLETION = 20
+        const val COINS_PER_DAILY_GOAL_BONUS = 30
     }
 }
 

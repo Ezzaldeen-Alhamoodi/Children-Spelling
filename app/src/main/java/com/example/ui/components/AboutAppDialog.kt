@@ -81,16 +81,14 @@ fun AboutAppDialog(
         icon = {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
+                GeniusMascotIllustration(
+                    modifier = Modifier.size(68.dp),
+                    showLetterBadge = true
                 )
             }
         },

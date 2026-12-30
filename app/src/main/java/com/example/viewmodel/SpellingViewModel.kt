@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.audio.AudioPlaybackState
 import com.example.audio.CustomVoiceRecorder
 import com.example.audio.DictationAudioController
+import com.example.audio.FeedbackPhraseManager
 import com.example.audio.VoiceRecordingState
 import com.example.data.backup.BackupRestoreMode
 import com.example.data.backup.BackupValidationResult
@@ -57,6 +58,23 @@ sealed class KeyboardCheckResult {
         get() = this is MatchedWord || this is MatchedSentence
 }
 
+enum class FeedbackBannerTone {
+    PRAISE,
+    ENCOURAGE,
+    REVIEW
+}
+
+enum class CelebrationIntensity {
+    CORRECT_ANSWER,
+    STAGE_COMPLETE,
+    DAILY_GOAL_REACHED
+}
+
+data class CelebrationEvent(
+    val id: Long,
+    val intensity: CelebrationIntensity
+)
+
 data class PracticeSessionState(
     val title: String,
     val subtitle: String,
@@ -77,6 +95,8 @@ data class PracticeSessionState(
     val retryUsedItemIds: Set<String> = emptySet(),
     val encouragementMessage: String = "",
     val lastFeedbackMessage: String? = null,
+    val lastFeedbackTone: FeedbackBannerTone = FeedbackBannerTone.PRAISE,
+    val celebrationEvent: CelebrationEvent? = null,
     val completionResult: StageCompletionResult? = null,
     val customReviewCompleted: Boolean = false
 ) {
@@ -105,8 +125,11 @@ data class PracticeSessionState(
 class SpellingViewModel(
     private val repository: SpellingRepository,
     private val audioController: DictationAudioController,
-    private val voiceRecorder: CustomVoiceRecorder? = null
+    private val voiceRecorder: CustomVoiceRecorder? = null,
+    private val feedbackPhraseManager: FeedbackPhraseManager = FeedbackPhraseManager()
 ) : ViewModel() {
+
+    private var celebrationEventSeq: Long = 0L
 
     val journeyState: StateFlow<JourneyOverviewUi> = repository.observeJourneyOverview()
         .stateIn(
@@ -139,7 +162,7 @@ class SpellingViewModel(
         viewModelScope.launch {
             runCatching {
                 val curriculum = repository.getCurriculum()
-                val unit = curriculum.units.find { it.id == unitId } ?: return@launch
+                val unit = curriculum.allUnits.find { it.id == unitId } ?: return@launch
                 val stage = unit.stages.find { it.id == stageId } ?: return@launch
                 val items = repository.getPracticeItemsForStage(unitId, stageId)
                 if (items.isEmpty()) return@launch
@@ -388,6 +411,31 @@ class SpellingViewModel(
         audioController.stop()
     }
 
+    fun toggleCelebrationAudio() {
+        val nextEnabled = !journeyState.value.celebrationAudioEnabled
+        if (!nextEnabled) {
+            audioController.stopFeedback()
+        }
+        viewModelScope.launch {
+            runCatching {
+                repository.setCelebrationAudioEnabled(nextEnabled)
+            }.onFailure {
+                _statusBannerMessage.value = ArabicLabels.GENERIC_SAVE_ERROR
+            }
+        }
+    }
+
+    private fun nextCelebrationEvent(intensity: CelebrationIntensity): CelebrationEvent {
+        celebrationEventSeq += 1L
+        return CelebrationEvent(id = celebrationEventSeq, intensity = intensity)
+    }
+
+    private fun speakEncouragementIfEnabled(phrase: String) {
+        if (journeyState.value.celebrationAudioEnabled) {
+            audioController.speakFeedback(phrase)
+        }
+    }
+
     fun revealCurrentAnswer() {
         val session = _practiceSession.value ?: return
         val item = session.currentItem ?: return
@@ -402,6 +450,7 @@ class SpellingViewModel(
     }
 
     fun switchPracticeMode(mode: PracticeInputMode) {
+        audioController.stopFeedback()
         _practiceSession.update { current ->
             if (current == null || current.inputMode == mode) current
             else current.copy(
@@ -466,15 +515,20 @@ class SpellingViewModel(
         }
 
         if (evaluation.isMatch) {
+            val praisePhrase = feedbackPhraseManager.nextPraise()
+            val celebration = nextCelebrationEvent(CelebrationIntensity.CORRECT_ANSWER)
             _practiceSession.update { current ->
                 current?.copy(
                     keyboardEmptyReminder = null,
                     keyboardEvaluation = evaluation,
                     revealedItemIds = current.revealedItemIds + item.id,
                     assessedStatuses = current.assessedStatuses + (item.id to SelfAssessmentStatus.MASTERED),
-                    lastFeedbackMessage = "أحسنت! كتابتك صحيحة تماماً"
+                    lastFeedbackMessage = praisePhrase,
+                    lastFeedbackTone = FeedbackBannerTone.PRAISE,
+                    celebrationEvent = celebration
                 )
             }
+            speakEncouragementIfEnabled(praisePhrase)
             viewModelScope.launch {
                 runCatching {
                     repository.recordSelfAssessment(
@@ -487,16 +541,21 @@ class SpellingViewModel(
                 }
             }
         } else {
+            val mistakePhrase = feedbackPhraseManager.nextMistake()
             _practiceSession.update { current ->
                 current?.copy(
                     keyboardEmptyReminder = null,
-                    keyboardEvaluation = evaluation
+                    keyboardEvaluation = evaluation,
+                    lastFeedbackMessage = mistakePhrase,
+                    lastFeedbackTone = FeedbackBannerTone.ENCOURAGE
                 )
             }
+            speakEncouragementIfEnabled(mistakePhrase)
         }
     }
 
     fun retryKeyboardCurrentItem() {
+        audioController.stopFeedback()
         val session = _practiceSession.value ?: return
         val item = session.currentItem ?: return
         _practiceSession.update { current ->
@@ -541,7 +600,8 @@ class SpellingViewModel(
         val session = _practiceSession.value ?: return
         val item = session.currentItem ?: return
         val isLastItem = session.isLastItem
-        val feedbackMessage = ArabicLabels.selfAssessmentFeedback(SelfAssessmentStatus.MISTAKE)
+        val feedbackMessage = session.lastFeedbackMessage?.takeIf { it.isNotBlank() }
+            ?: feedbackPhraseManager.nextMistake()
 
         _practiceSession.update { current ->
             if (current == null) return@update null
@@ -549,6 +609,7 @@ class SpellingViewModel(
                 revealedItemIds = current.revealedItemIds + item.id,
                 assessedStatuses = current.assessedStatuses + (item.id to SelfAssessmentStatus.MISTAKE),
                 lastFeedbackMessage = feedbackMessage,
+                lastFeedbackTone = FeedbackBannerTone.ENCOURAGE,
                 showTashkeel = if (!isLastItem) true else current.showTashkeel,
                 keyboardInput = "",
                 keyboardEmptyReminder = null,
@@ -583,13 +644,32 @@ class SpellingViewModel(
         val item = session.currentItem ?: return
         val isLastItem = session.isLastItem
 
-        val feedbackMessage = ArabicLabels.selfAssessmentFeedback(status)
+        val (feedbackMessage, tone, celebration) = when (status) {
+            SelfAssessmentStatus.MASTERED -> Triple(
+                feedbackPhraseManager.nextPraise(),
+                FeedbackBannerTone.PRAISE,
+                nextCelebrationEvent(CelebrationIntensity.CORRECT_ANSWER)
+            )
+            SelfAssessmentStatus.MISTAKE -> Triple(
+                feedbackPhraseManager.nextMistake(),
+                FeedbackBannerTone.ENCOURAGE,
+                null
+            )
+            SelfAssessmentStatus.NEEDS_REVIEW -> Triple(
+                ArabicLabels.selfAssessmentFeedback(status),
+                FeedbackBannerTone.REVIEW,
+                null
+            )
+        }
+
         _practiceSession.update { current ->
             if (current == null) return@update null
             current.copy(
                 revealedItemIds = current.revealedItemIds + item.id,
                 assessedStatuses = current.assessedStatuses + (item.id to status),
                 lastFeedbackMessage = feedbackMessage,
+                lastFeedbackTone = tone,
+                celebrationEvent = celebration ?: current.celebrationEvent,
                 showTashkeel = if (!isLastItem) true else current.showTashkeel,
                 keyboardInput = "",
                 keyboardEmptyReminder = null,
@@ -600,6 +680,10 @@ class SpellingViewModel(
                     current.currentIndex
                 }
             )
+        }
+
+        if (!isLastItem && (status == SelfAssessmentStatus.MASTERED || status == SelfAssessmentStatus.MISTAKE)) {
+            speakEncouragementIfEnabled(feedbackMessage)
         }
 
         viewModelScope.launch {
@@ -620,14 +704,39 @@ class SpellingViewModel(
 
     private suspend fun finishCurrentSession(session: PracticeSessionState) {
         if (session.isCustomReviewSession) {
+            val praise = feedbackPhraseManager.nextPraise()
+            val celebration = nextCelebrationEvent(CelebrationIntensity.STAGE_COMPLETE)
             _practiceSession.update { current ->
-                current?.copy(customReviewCompleted = true)
+                current?.copy(
+                    customReviewCompleted = true,
+                    lastFeedbackMessage = praise,
+                    lastFeedbackTone = FeedbackBannerTone.PRAISE,
+                    celebrationEvent = celebration
+                )
             }
+            speakEncouragementIfEnabled(praise)
         } else {
             val result = repository.completeStage(session.unitId, session.stageId)
-            _practiceSession.update { current ->
-                current?.copy(completionResult = result)
+            val intensity = if (result.dailyGoalReachedNow) {
+                CelebrationIntensity.DAILY_GOAL_REACHED
+            } else {
+                CelebrationIntensity.STAGE_COMPLETE
             }
+            val spokenCelebration = if (result.dailyGoalReachedNow) {
+                FeedbackPhraseManager.DAILY_GOAL_CELEBRATION_SPEECH
+            } else {
+                feedbackPhraseManager.nextPraise()
+            }
+            val celebration = nextCelebrationEvent(intensity)
+            _practiceSession.update { current ->
+                current?.copy(
+                    completionResult = result,
+                    lastFeedbackMessage = spokenCelebration,
+                    lastFeedbackTone = FeedbackBannerTone.PRAISE,
+                    celebrationEvent = celebration
+                )
+            }
+            speakEncouragementIfEnabled(spokenCelebration)
         }
     }
 

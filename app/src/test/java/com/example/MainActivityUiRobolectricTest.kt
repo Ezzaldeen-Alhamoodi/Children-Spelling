@@ -269,7 +269,7 @@ class MainActivityUiRobolectricTest {
 
         // 2. Verify About App dialog shows exact Arabic app name, tagline, developer credit, and dynamic version
         composeRule.onNodeWithTag("about_app_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("about_app_name_text").assertTextContains("رحلة الإملاء")
+        composeRule.onNodeWithTag("about_app_name_text").assertTextContains("عبقري الإملاء")
         composeRule.onNodeWithTag("about_app_motto_text").assertTextContains("أستمع، أكتب، أكتشف!")
         composeRule.onNodeWithTag("about_app_developer_text")
             .assertTextContains("المطور: عزالدين نشوان الحمودي")
@@ -469,5 +469,432 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun schoolSubjectsTrackMathematicsOpenEntryAndPracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Home screen displays BOTH tracks: «مسار قواعد الإملاء» and «مسار المواد الدراسية»
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_spelling_card"))
+        composeRule.onNodeWithTag("home_track_spelling_card")
+            .assertIsDisplayed()
+            .assertTextContains("مسار قواعد الإملاء", substring = true)
+
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_subjects_card"))
+        composeRule.onNodeWithTag("home_track_subjects_card")
+            .assertIsDisplayed()
+            .assertTextContains("مسار المواد الدراسية", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        // 2. School Subjects Hub displays Mathematics («الرياضيات») unlocked immediately
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_MATH"))
+        composeRule.onNodeWithTag("subject_card_SUB_MATH")
+            .assertIsDisplayed()
+            .assertTextContains("الرياضيات", substring = true)
+        composeRule.onNodeWithTag("open_subject_button_SUB_MATH").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Inside Mathematics: all 3 educational tiers are displayed with Unit 1 of EVERY tier unlocked immediately
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_MATH_T1"))
+        composeRule.onNodeWithTag("tier_header_SUB_MATH_T1")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى التأسيسي (الابتدائي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_MATH_U1"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_MATH_U1").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_MATH_T2"))
+        composeRule.onNodeWithTag("tier_header_SUB_MATH_T2")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتوسط (الإعدادي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_MATH_U2"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_MATH_U2").assertIsDisplayed()
+
+        // Unit 2 of الإعدادي starts locked until Unit 1 of الإعدادي completes
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("subject_unit_card_SUB_MATH_U3"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_MATH_U3").assertDoesNotExist()
+
+        // 4. Jump straight into High-School Tier (الثانوي) Unit 1 without completing Elementary/Preparatory!
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_MATH_T3"))
+        composeRule.onNodeWithTag("tier_header_SUB_MATH_T3")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتقدم (الثانوي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_MATH_U4"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_MATH_U4").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Open Stage 1 of High-School Math unit -> plays TTS without error banner & checks Keyboard Mode strictly
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_SUB_MATH_U4_S1"))
+        composeRule.onNodeWithTag("start_stage_button_SUB_MATH_U4_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("تربيعيه")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("تَرْبِيعِيَّة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("تربيعية")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun schoolSubjectsArabicLanguageOpenEntryAndRhetoricPracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Open «مسار المواد الدراسية» from Home
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_subjects_card"))
+        composeRule.onNodeWithTag("home_track_subjects_card").performClick()
+        composeRule.waitForIdle()
+
+        // 2. Both Mathematics and Arabic Language appear unlocked in the School Subjects Hub
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_MATH"))
+        composeRule.onNodeWithTag("subject_card_SUB_MATH").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_ARABIC"))
+        composeRule.onNodeWithTag("subject_card_SUB_ARABIC")
+            .assertIsDisplayed()
+            .assertTextContains("اللغة العربية", substring = true)
+        composeRule.onNodeWithTag("open_subject_button_SUB_ARABIC").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Inside Arabic Language: all 3 tiers displayed, Unit 1 of EVERY tier unlocked immediately, Unit 2 of الإعدادي locked
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ARABIC_T1"))
+        composeRule.onNodeWithTag("tier_header_SUB_ARABIC_T1")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى التأسيسي (الابتدائي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ARABIC_U1"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ARABIC_U1").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ARABIC_T2"))
+        composeRule.onNodeWithTag("tier_header_SUB_ARABIC_T2")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتوسط (الإعدادي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ARABIC_U2"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ARABIC_U2").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("subject_unit_card_SUB_ARABIC_U3"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ARABIC_U3").assertDoesNotExist()
+
+        // 4. Jump straight into High-School Rhetoric unit (البلاغة والبيان) without completing earlier tiers
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ARABIC_T3"))
+        composeRule.onNodeWithTag("tier_header_SUB_ARABIC_T3")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتقدم (الثانوي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ARABIC_U4"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ARABIC_U4").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Open Stage 1 of Rhetoric -> plays 1.0x & 0.75x TTS cleanly & checks Keyboard Mode strictly (بلاغه vs بلاغة)
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_SUB_ARABIC_U4_S1"))
+        composeRule.onNodeWithTag("start_stage_button_SUB_ARABIC_U4_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("بلاغه")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("بَلَاغَة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("بلاغة")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun schoolSubjectsScienceOpenEntryAndChemistrySpacePracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Open «مسار المواد الدراسية» from Home
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_subjects_card"))
+        composeRule.onNodeWithTag("home_track_subjects_card").performClick()
+        composeRule.waitForIdle()
+
+        // 2. All 3 subjects (Math, Arabic Language, Science) appear unlocked in the School Subjects Hub
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_MATH"))
+        composeRule.onNodeWithTag("subject_card_SUB_MATH").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_ARABIC"))
+        composeRule.onNodeWithTag("subject_card_SUB_ARABIC").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_SCI"))
+        composeRule.onNodeWithTag("subject_card_SUB_SCI")
+            .assertIsDisplayed()
+            .assertTextContains("العلوم", substring = true)
+        composeRule.onNodeWithTag("open_subject_button_SUB_SCI").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Inside Science: all 3 tiers displayed, Unit 1 of EVERY tier unlocked immediately, Unit 2 of الإعدادي locked
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SCI_T1"))
+        composeRule.onNodeWithTag("tier_header_SUB_SCI_T1")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى التأسيسي (الابتدائي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SCI_U1"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SCI_U1").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SCI_T2"))
+        composeRule.onNodeWithTag("tier_header_SUB_SCI_T2")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتوسط (الإعدادي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SCI_U2"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SCI_U2").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("subject_unit_card_SUB_SCI_U3"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SCI_U3").assertDoesNotExist()
+
+        // 4. Jump straight into High-School Chemistry & Space unit (الكيمياء والفضاء والعلوم المتقدمة)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SCI_T3"))
+        composeRule.onNodeWithTag("tier_header_SUB_SCI_T3")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتقدم (الثانوي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SCI_U4"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SCI_U4").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Open Stage 1 -> plays 1.0x & 0.75x TTS cleanly & checks Keyboard Mode strictly (جزيءات vs جزيئات)
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_SUB_SCI_U4_S1"))
+        composeRule.onNodeWithTag("start_stage_button_SUB_SCI_U4_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("جزيءات")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("جُزَيْئَات")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("جزيئات")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun schoolSubjectsIslamicEducationOpenEntryAndAqeedahPracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Open «مسار المواد الدراسية» from Home
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_subjects_card"))
+        composeRule.onNodeWithTag("home_track_subjects_card").performClick()
+        composeRule.waitForIdle()
+
+        // 2. All 4 subjects appear unlocked in the School Subjects Hub
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_ISL"))
+        composeRule.onNodeWithTag("subject_card_SUB_ISL")
+            .assertIsDisplayed()
+            .assertTextContains("التربية الإسلامية", substring = true)
+        composeRule.onNodeWithTag("open_subject_button_SUB_ISL").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Inside Islamic Education: all 3 tiers displayed, Unit 1 of EVERY tier unlocked immediately, Unit 2 of الإعدادي locked
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ISL_T1"))
+        composeRule.onNodeWithTag("tier_header_SUB_ISL_T1")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى التأسيسي (الابتدائي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ISL_U1"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ISL_U1").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ISL_T2"))
+        composeRule.onNodeWithTag("tier_header_SUB_ISL_T2")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتوسط (الإعدادي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ISL_U2"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ISL_U2").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("subject_unit_card_SUB_ISL_U3"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ISL_U3").assertDoesNotExist()
+
+        // 4. Jump straight into High-School Aqeedah, Ethics & Fiqh unit (العقيدة والأخلاق والفقه)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_ISL_T3"))
+        composeRule.onNodeWithTag("tier_header_SUB_ISL_T3")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتقدم (الثانوي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_ISL_U4"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_ISL_U4").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Open Stage 1 -> plays 1.0x & 0.75x TTS cleanly & checks Keyboard Mode strictly (عقيده vs عقيدة)
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_SUB_ISL_U4_S1"))
+        composeRule.onNodeWithTag("start_stage_button_SUB_ISL_U4_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("عقيده")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("عَقِيدَة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("عقيدة")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun schoolSubjectsSocialStudiesOpenEntryAndModernHistoryPracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Open «مسار المواد الدراسية» from Home
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_track_subjects_card"))
+        composeRule.onNodeWithTag("home_track_subjects_card").performClick()
+        composeRule.waitForIdle()
+
+        // 2. Social Studies («الاجتماعيات») appears unlocked in the School Subjects Hub
+        composeRule.onNodeWithTag("subjects_hub_list").performScrollToNode(hasTestTag("subject_card_SUB_SOC"))
+        composeRule.onNodeWithTag("subject_card_SUB_SOC")
+            .assertIsDisplayed()
+            .assertTextContains("الاجتماعيات", substring = true)
+        composeRule.onNodeWithTag("open_subject_button_SUB_SOC").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Inside Social Studies: all 3 tiers displayed, Unit 1 of EVERY tier unlocked immediately, Unit 2 of الإعدادي locked
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SOC_T1"))
+        composeRule.onNodeWithTag("tier_header_SUB_SOC_T1")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى التأسيسي (الابتدائي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SOC_U1"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SOC_U1").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SOC_T2"))
+        composeRule.onNodeWithTag("tier_header_SUB_SOC_T2")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتوسط (الإعدادي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SOC_U2"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SOC_U2").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("subject_unit_card_SUB_SOC_U3"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SOC_U3").assertDoesNotExist()
+
+        // 4. Jump straight into High-School Politics, Economics & Modern History unit
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("tier_header_SUB_SOC_T3"))
+        composeRule.onNodeWithTag("tier_header_SUB_SOC_T3")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى المتقدم (الثانوي)", substring = true)
+        composeRule.onNodeWithTag("subject_detail_list").performScrollToNode(hasTestTag("open_subject_unit_button_SUB_SOC_U4"))
+        composeRule.onNodeWithTag("open_subject_unit_button_SUB_SOC_U4").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Open Stage 1 -> plays 1.0x & 0.75x TTS cleanly & checks Keyboard Mode strictly (إقتصاد vs اقتصاد)
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_SUB_SOC_U4_S1"))
+        composeRule.onNodeWithTag("start_stage_button_SUB_SOC_U4_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("إقتصاد")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("اقْتِصَاد")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("اقتصاد")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun rebrandDailyGoalGoldCoinsDialogSoundToggleAndCelebrationUiWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Home screen displays «عبقري الإملاء» brand, smiling mascot, Daily Goal (٠ / ٢), and Gold Coins badge
+        composeRule.onNodeWithTag("home_genius_mascot").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_gold_coins_badge")
+            .assertIsDisplayed()
+            .assertTextContains("٠", substring = true)
+
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_daily_goal_card"))
+        composeRule.onNodeWithTag("home_daily_goal_card").assertIsDisplayed()
+        composeRule.onNodeWithText("هدف اليوم: درسان").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_daily_goal_progress_text").assertIsDisplayed()
+        composeRule.onNodeWithText("٠ / ٢").assertIsDisplayed()
+
+        // 2. Tap Gold Coins badge -> friendly Arabic teaser dialog mentioning «متجر العبقري» opens & closes
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_gold_coins_badge"))
+        composeRule.onNodeWithTag("home_gold_coins_badge").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gold_coins_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("gold_coins_dialog_teaser_text")
+            .assertTextContains("متجر العبقري", substring = true)
+        composeRule.onNodeWithTag("gold_coins_dialog_close_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gold_coins_dialog").assertDoesNotExist()
+
+        // 3. Sound toggle button on Home screen is accessible and toggleable
+        composeRule.onNodeWithTag("home_sound_toggle_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_sound_toggle_button").performClick()
+        composeRule.waitForIdle()
+
+        // 4. Enter Practice -> sound toggle is present, mastering a word shows encouragement banner & awards +5 gold coins
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("start_journey_button"))
+        composeRule.onNodeWithTag("start_journey_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_sound_toggle_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("reveal_answer_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("assess_mastered_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("self_assessment_feedback_banner").assertIsDisplayed()
+
+        // 5. Return to Home -> Gold Coins counter reflects +5 earned coins («٥»)
+        composeRule.onNodeWithTag("practice_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_gold_coins_badge"))
+        composeRule.onNodeWithTag("home_gold_coins_badge")
+            .assertIsDisplayed()
+            .assertTextContains("٥", substring = true)
     }
 }

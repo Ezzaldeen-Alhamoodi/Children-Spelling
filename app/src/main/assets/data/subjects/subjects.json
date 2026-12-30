@@ -1,0 +1,52 @@
+[
+  {
+    "id": "SUB_MATH",
+    "order": 1,
+    "title": "الرياضيات",
+    "subtitle": "المصطلحات الرياضية، إملاء الأعداد بالحروف، الجبر والهندسة، والمعادلات المتقدمة",
+    "accentKey": "indigo",
+    "iconKey": "math",
+    "contentFile": "data/subjects/math.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "SUB_ARABIC",
+    "order": 2,
+    "title": "اللغة العربية",
+    "subtitle": "أساسيات النحو، الإعراب والترقيم، الصرف والمشتقات، والبلاغة والبيان",
+    "accentKey": "teal",
+    "iconKey": "arabic",
+    "contentFile": "data/subjects/arabic.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "SUB_SCI",
+    "order": 3,
+    "title": "العلوم",
+    "subtitle": "البيئة والكائنات الحية، جسم الإنسان والصحة، المادة والطاقة والفيزياء، والكيمياء والفضاء",
+    "accentKey": "meadow",
+    "iconKey": "science",
+    "contentFile": "data/subjects/science.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "SUB_ISL",
+    "order": 4,
+    "title": "التربية الإسلامية",
+    "subtitle": "العبادات والطهارة، السيرة النبوية والصحابة، القرآن الكريم والتجويد، والعقيدة والأخلاق والفقه",
+    "accentKey": "coral",
+    "iconKey": "islamic",
+    "contentFile": "data/subjects/islamic.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "SUB_SOC",
+    "order": 5,
+    "title": "الاجتماعيات",
+    "subtitle": "التاريخ والجغرافيا: البيئة والاتجاهات، التضاريس والمناخ، الحضارات القديمة، والسياسة والاقتصاد",
+    "accentKey": "purple",
+    "iconKey": "social",
+    "contentFile": "data/subjects/social_studies.json",
+    "schemaVersion": 1
+  }
+]

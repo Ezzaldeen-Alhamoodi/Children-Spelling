@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -37,6 +39,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,17 +64,23 @@ import com.example.data.repository.CustomUnitUi
 import com.example.data.repository.JourneyOverviewUi
 import com.example.data.repository.LevelProgressUi
 import com.example.data.repository.UnitProgressUi
-import com.example.ui.components.BundledIllustration
+import com.example.ui.components.DailyGoalIllustration
+import com.example.ui.components.GeniusMascotIllustration
+import com.example.ui.components.GoldCoinsCounterBadge
 import com.example.ui.components.JourneyProgressStrip
 import com.example.ui.components.NumberCircleBadge
 import com.example.ui.components.StarCounterBadge
 import com.example.ui.components.StatusPill
+import com.example.ui.components.TrackSpellingIllustration
+import com.example.ui.components.TrackSubjectsIllustration
 import com.example.ui.components.UnitAccentPalette
 import com.example.ui.components.unitAccentFor
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.MeadowSuccessContainer
 import com.example.ui.theme.SkyIndigo
 import com.example.ui.theme.SkyIndigoContainer
+import com.example.ui.theme.StarGold
+import com.example.ui.theme.StarGoldSoft
 
 @Composable
 fun HomeScreen(
@@ -78,10 +88,13 @@ fun HomeScreen(
     onStartOrContinueJourney: (unitId: String, stageId: String) -> Unit,
     onOpenUnit: (unitId: String) -> Unit,
     onOpenLevel: (levelId: String) -> Unit,
+    onOpenSubjectsTrack: () -> Unit,
     onStartCustomUnit: (unitId: String) -> Unit,
     onViewAllLevels: () -> Unit,
     onOpenParentMode: () -> Unit,
     onOpenAboutApp: () -> Unit,
+    onOpenGoldCoinsDialog: () -> Unit = {},
+    onToggleCelebrationAudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -94,65 +107,108 @@ fun HomeScreen(
                 .widthIn(max = 720.dp)
                 .testTag("home_list"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Identity Bar: App Name + Star Counter + Info + Parent Mode
+            // Top Identity Bar: App Name + Sound Toggle + Info + Parent Mode, followed by Star & Gold Coin badges
             item {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = stringResource(R.string.app_motto),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.app_motto),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            IconButton(
+                                onClick = onToggleCelebrationAudio,
+                                modifier = Modifier.testTag("home_sound_toggle_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (overview.celebrationAudioEnabled) {
+                                        Icons.AutoMirrored.Rounded.VolumeUp
+                                    } else {
+                                        Icons.AutoMirrored.Rounded.VolumeOff
+                                    },
+                                    contentDescription = stringResource(
+                                        if (overview.celebrationAudioEnabled) {
+                                            R.string.cd_sound_on_icon
+                                        } else {
+                                            R.string.cd_sound_off_icon
+                                        }
+                                    ),
+                                    tint = if (overview.celebrationAudioEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onOpenAboutApp,
+                                modifier = Modifier.testTag("open_about_app_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = stringResource(R.string.cd_about_app_icon),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onOpenParentMode,
+                                modifier = Modifier.testTag("open_parent_mode_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = stringResource(R.string.cd_parent_mode_icon),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Spacious Rewards Row (Stars + Tappable Gold Coins) — clean on narrow 360dp phones
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         StarCounterBadge(
                             starsCount = overview.totalStars,
                             modifier = Modifier.testTag("home_stars_badge")
                         )
-                        IconButton(
-                            onClick = onOpenAboutApp,
-                            modifier = Modifier.testTag("open_about_app_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = stringResource(R.string.cd_about_app_icon),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenParentMode,
-                            modifier = Modifier.testTag("open_parent_mode_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AdminPanelSettings,
-                                contentDescription = stringResource(R.string.cd_parent_mode_icon),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
+                        GoldCoinsCounterBadge(
+                            coinsCount = overview.goldCoins,
+                            onClick = onOpenGoldCoinsDialog,
+                            modifier = Modifier.testTag("home_gold_coins_badge")
+                        )
                     }
                 }
             }
 
-            // Hero Storybook Journey Card
+            // Hero Storybook Journey Card with «عبقري الإملاء» Smiling Mascot Illustration
             item {
                 HeroJourneyCard(
                     overview = overview,
@@ -160,6 +216,19 @@ fun HomeScreen(
                         val (unitId, stageId) = overview.nextRecommendedTarget
                         onStartOrContinueJourney(unitId, stageId)
                     }
+                )
+            }
+
+            // Daily Goal Card («هدف اليوم: درسان»)
+            item {
+                DailyGoalCard(overview = overview)
+            }
+
+            // Dual Learning Tracks: «مسار قواعد الإملاء» & «مسار المواد الدراسية»
+            item {
+                LearningTracksSection(
+                    onOpenSpellingTrack = onViewAllLevels,
+                    onOpenSubjectsTrack = onOpenSubjectsTrack
                 )
             }
 
@@ -330,6 +399,129 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LearningTracksSection(
+    onOpenSpellingTrack: () -> Unit,
+    onOpenSubjectsTrack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.home_tracks_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        // Track 1: Spelling Rules Track («مسار قواعد الإملاء»)
+        val spellingPalette = unitAccentFor("teal")
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.5.dp, spellingPalette.accent.copy(alpha = 0.42f)),
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .clickable(onClick = onOpenSpellingTrack)
+                .testTag("home_track_spelling_card")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                TrackSpellingIllustration(
+                    modifier = Modifier.size(56.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_track_spelling_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.home_track_spelling_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = spellingPalette.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        // Track 2: School Subjects Track («مسار المواد الدراسية»)
+        val subjectsPalette = unitAccentFor("indigo")
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = subjectsPalette.softContainer.copy(alpha = 0.52f),
+            border = BorderStroke(1.6.dp, subjectsPalette.accent.copy(alpha = 0.5f)),
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .clickable(onClick = onOpenSubjectsTrack)
+                .testTag("home_track_subjects_card")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                TrackSubjectsIllustration(
+                    modifier = Modifier.size(56.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_track_subjects_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = subjectsPalette.onSoftContainer
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.home_track_subjects_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = subjectsPalette.onSoftContainer.copy(alpha = 0.85f)
+                    )
+                    StatusPill(
+                        text = stringResource(R.string.home_track_open_all_grades_badge),
+                        containerColor = Color.White.copy(alpha = 0.9f),
+                        contentColor = subjectsPalette.accent
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = subjectsPalette.accent,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }
@@ -551,6 +743,124 @@ private fun HomeCustomUnitMiniCard(
 }
 
 @Composable
+private fun DailyGoalCard(
+    overview: JourneyOverviewUi
+) {
+    val completed = overview.isDailyGoalReached
+    val clampedDone = overview.dailyLessonsCompleted.coerceAtMost(overview.dailyGoalTarget)
+    val remaining = (overview.dailyGoalTarget - overview.dailyLessonsCompleted).coerceAtLeast(0)
+    val progressLabel = stringResource(
+        R.string.home_daily_goal_progress_format,
+        ArabicNumberFormatter.format(clampedDone),
+        ArabicNumberFormatter.format(overview.dailyGoalTarget)
+    )
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (completed) StarGoldSoft else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = 1.6.dp,
+            color = if (completed) StarGold.copy(alpha = 0.65f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+        ),
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_daily_goal_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                DailyGoalIllustration(
+                    completed = completed,
+                    modifier = Modifier.size(54.dp)
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_daily_goal_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (completed) Color(0xFF6B4200) else MaterialTheme.colorScheme.onSurface
+                        )
+                        StatusPill(
+                            text = progressLabel,
+                            containerColor = if (completed) MeadowSuccessContainer else MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = if (completed) Color(0xFF0A472A) else MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.testTag("home_daily_goal_progress_text")
+                        )
+                    }
+
+                    Text(
+                        text = when {
+                            completed -> stringResource(R.string.home_daily_goal_subtitle)
+                            remaining == 1 -> stringResource(R.string.home_daily_goal_remaining_one)
+                            else -> stringResource(R.string.home_daily_goal_remaining_two)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (completed) Color(0xFF7A4F00) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { overview.dailyGoalProgressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = if (completed) MeadowSuccess else StarGold,
+                trackColor = if (completed) MeadowSuccess.copy(alpha = 0.2f) else StarGold.copy(alpha = 0.22f),
+                strokeCap = StrokeCap.Round
+            )
+
+            if (completed) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MeadowSuccessContainer,
+                    border = BorderStroke(1.dp, MeadowSuccess.copy(alpha = 0.45f)),
+                    modifier = Modifier.testTag("home_daily_goal_completed_badge")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MeadowSuccess,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.home_daily_goal_completed_badge),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0A472A)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HeroJourneyCard(
     overview: JourneyOverviewUi,
     onStartClick: () -> Unit
@@ -562,50 +872,63 @@ private fun HeroJourneyCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            // Playful Storybook Banner with «عبقري الإملاء» Smiling Child Mascot & Letter «ض»
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-            ) {
-                BundledIllustration(
-                    drawableRes = R.drawable.img_hero_journey_1798645063233,
-                    contentDescription = stringResource(R.string.cd_hero_illustration),
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color(0x88002E29)
-                                )
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF0C8B7E),
+                                Color(0xFF14A392),
+                                Color(0xFF0A6B64)
                             )
                         )
-                )
-                Text(
-                    text = stringResource(R.string.app_subtitle),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(horizontal = 18.dp, vertical = 12.dp)
-                )
+                    )
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    GeniusMascotIllustration(
+                        modifier = Modifier
+                            .size(116.dp)
+                            .testTag("home_genius_mascot"),
+                        showLetterBadge = true
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusPill(
+                            text = stringResource(R.string.app_name),
+                            containerColor = Color(0xFFFFF3C4),
+                            contentColor = Color(0xFF5C3A00)
+                        )
+                        Text(
+                            text = stringResource(R.string.app_subtitle),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = stringResource(R.string.home_hero_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                }
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.home_hero_description),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-
                 Button(
                     onClick = onStartClick,
                     shape = RoundedCornerShape(18.dp),
@@ -616,6 +939,7 @@ private fun HeroJourneyCard(
                     contentPadding = PaddingValues(vertical = 14.dp, horizontal = 20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
                         .testTag("start_journey_button")
                 ) {
                     Icon(

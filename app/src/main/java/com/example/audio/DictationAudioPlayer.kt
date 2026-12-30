@@ -23,6 +23,8 @@ sealed class AudioPlaybackState {
 interface DictationAudioController {
     val playbackState: StateFlow<AudioPlaybackState>
     fun play(itemId: String, audioAssetPath: String, spokenText: String, slowMode: Boolean)
+    fun speakFeedback(phrase: String, speechRate: Float = 0.96f) {}
+    fun stopFeedback() {}
     fun stop()
     fun release()
 }
@@ -51,13 +53,21 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
     private var ttsReady = false
     private var ttsUnavailable = false
     private var pendingSpeak: PendingSpeak? = null
+    private var pendingFeedbackSpeak: PendingFeedbackSpeak? = null
     private var activeUtteranceId: String? = null
+    private var activeFeedbackUtteranceId: String? = null
 
     private data class PendingSpeak(
         val generation: Long,
         val itemId: String,
         val spokenText: String,
         val slowMode: Boolean
+    )
+
+    private data class PendingFeedbackSpeak(
+        val generation: Long,
+        val phrase: String,
+        val speechRate: Float
     )
 
     init {
@@ -124,13 +134,17 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                                     }
                                 }
                             })
-                            val pending = synchronized(playerLock) {
+                            val (pending, pendingFeedback) = synchronized(playerLock) {
                                 val current = pendingSpeak
+                                val currentFb = pendingFeedbackSpeak
                                 pendingSpeak = null
-                                current
+                                pendingFeedbackSpeak = null
+                                current to currentFb
                             }
                             if (pending != null && pending.generation == playbackGeneration.get()) {
                                 speakWithTts(pending.generation, pending.itemId, pending.spokenText, pending.slowMode)
+                            } else if (pendingFeedback != null && pendingFeedback.generation == playbackGeneration.get()) {
+                                speakFeedbackWithTts(pendingFeedback.generation, pendingFeedback.phrase, pendingFeedback.speechRate)
                             }
                         }
                     } else {
@@ -151,6 +165,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         val pending = synchronized(playerLock) {
             val current = pendingSpeak
             pendingSpeak = null
+            pendingFeedbackSpeak = null
             current
         }
         if (pending != null && pending.generation == playbackGeneration.get()) {
@@ -170,7 +185,9 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         val generation = playbackGeneration.incrementAndGet()
         synchronized(playerLock) {
             pendingSpeak = null
+            pendingFeedbackSpeak = null
             activeUtteranceId = null
+            activeFeedbackUtteranceId = null
             stopMediaOnlyLocked()
         }
         runCatching { tts?.stop() }
@@ -440,11 +457,68 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         mediaPlayer = null
     }
 
+    override fun speakFeedback(phrase: String, speechRate: Float) {
+        val cleanPhrase = phrase.trim()
+        if (cleanPhrase.isEmpty()) return
+        val generation = playbackGeneration.incrementAndGet()
+        synchronized(playerLock) {
+            pendingSpeak = null
+            pendingFeedbackSpeak = null
+            activeUtteranceId = null
+            activeFeedbackUtteranceId = null
+            stopMediaOnlyLocked()
+        }
+        runCatching { tts?.stop() }
+        _playbackState.value = AudioPlaybackState.Idle
+
+        if (ttsReady) {
+            speakFeedbackWithTts(generation, cleanPhrase, speechRate)
+        } else if (!ttsUnavailable) {
+            synchronized(playerLock) {
+                if (generation == playbackGeneration.get()) {
+                    pendingFeedbackSpeak = PendingFeedbackSpeak(generation, cleanPhrase, speechRate)
+                }
+            }
+        }
+    }
+
+    private fun speakFeedbackWithTts(generation: Long, phrase: String, speechRate: Float) {
+        if (generation != playbackGeneration.get()) return
+        val engine = tts ?: return
+        runCatching {
+            engine.setSpeechRate(speechRate.coerceIn(0.75f, 1.15f))
+            engine.setPitch(1.05f)
+            val utteranceId = "feedback_${generation}_${UUID.randomUUID()}"
+            activeFeedbackUtteranceId = utteranceId
+            engine.speak(
+                phrase,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                utteranceId
+            )
+        }
+    }
+
+    override fun stopFeedback() {
+        val hasFeedbackActive = synchronized(playerLock) {
+            val active = pendingFeedbackSpeak != null || activeFeedbackUtteranceId != null
+            pendingFeedbackSpeak = null
+            activeFeedbackUtteranceId = null
+            active
+        }
+        if (hasFeedbackActive) {
+            playbackGeneration.incrementAndGet()
+            runCatching { tts?.stop() }
+        }
+    }
+
     override fun stop() {
         playbackGeneration.incrementAndGet()
         synchronized(playerLock) {
             pendingSpeak = null
+            pendingFeedbackSpeak = null
             activeUtteranceId = null
+            activeFeedbackUtteranceId = null
             stopMediaOnlyLocked()
         }
         runCatching { tts?.stop() }

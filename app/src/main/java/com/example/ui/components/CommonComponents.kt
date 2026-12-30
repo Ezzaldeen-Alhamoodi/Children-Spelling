@@ -148,6 +148,41 @@ fun StarCounterBadge(
 }
 
 @Composable
+fun GoldCoinsCounterBadge(
+    coinsCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = Color(0xFFFFF3C4),
+        border = BorderStroke(1.5.dp, Color(0xFFE69100).copy(alpha = 0.55f)),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            GoldCoinVectorIcon(modifier = Modifier.size(24.dp))
+            Text(
+                text = ArabicNumberFormatter.format(coinsCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF6B4200)
+            )
+            Text(
+                text = stringResource(R.string.home_gold_coins_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFF8C5300)
+            )
+        }
+    }
+}
+
+@Composable
 fun StatusPill(
     text: String,
     containerColor: Color,

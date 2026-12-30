@@ -1,5 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#088275" />
-</shape>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Warm emerald-teal diagonal storybook sky gradient -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#0C8B7E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#16A696"
+                    android:offset="0.55" />
+                <item
+                    android:color="#0A6963"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft warm sunlit halo behind the child and letter ض -->
+    <path
+        android:fillColor="#26FFF3C4"
+        android:pathData="M54,14 A40,40 0 1,1 53.99,14 Z" />
+    <path
+        android:fillColor="#1EFFE082"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+
+    <!-- Playful soft decorative stars in the background -->
+    <path
+        android:fillColor="#66FFE082"
+        android:pathData="M24,26 L25.6,29.4 L29,31 L25.6,32.6 L24,36 L22.4,32.6 L19,31 L22.4,29.4 Z" />
+    <path
+        android:fillColor="#66FFE082"
+        android:pathData="M84,28 L85.4,30.8 L88.2,32.2 L85.4,33.6 L84,36.4 L82.6,33.6 L79.8,32.2 L82.6,30.8 Z" />
+    <path
+        android:fillColor="#55FFFFFF"
+        android:pathData="M82,74 A2.2,2.2 0 1,1 81.99,74 Z" />
+    <path
+        android:fillColor="#55FFFFFF"
+        android:pathData="M25,72 A2.0,2.0 0 1,1 24.99,72 Z" />
+</vector>

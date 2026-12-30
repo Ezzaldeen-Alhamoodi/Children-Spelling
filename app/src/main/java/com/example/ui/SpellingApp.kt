@@ -16,9 +16,11 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +59,7 @@ import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
 import com.example.ui.components.AboutAppDialog
+import com.example.ui.components.GoldCoinsDialog
 import com.example.ui.components.ParentMathLockDialog
 import com.example.ui.screens.CustomUnitEditorScreen
 import com.example.ui.screens.HomeScreen
@@ -64,6 +67,8 @@ import com.example.ui.screens.ParentModeScreen
 import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.ProgressScreen
 import com.example.ui.screens.ReviewScreen
+import com.example.ui.screens.SubjectDetailScreen
+import com.example.ui.screens.SubjectsHubScreen
 import com.example.ui.screens.UnitDetailScreen
 import com.example.ui.screens.UnitsScreen
 import com.example.viewmodel.SpellingViewModel
@@ -71,6 +76,8 @@ import com.example.viewmodel.SpellingViewModel
 object AppRoutes {
     const val HOME = "home"
     const val UNITS = "units"
+    const val SUBJECTS = "subjects"
+    const val SUBJECT_DETAIL = "subject/{subjectId}"
     const val UNIT_DETAIL = "unit/{unitId}?freeExplore={freeExplore}"
     const val PRACTICE = "practice"
     const val REVIEW = "review"
@@ -78,6 +85,7 @@ object AppRoutes {
     const val PARENT_MODE = "parent_mode"
     const val CUSTOM_UNIT_EDITOR = "custom_unit_editor?unitId={unitId}"
 
+    fun subjectDetail(subjectId: String): String = "subject/$subjectId"
     fun unitDetail(unitId: String, freeExplore: Boolean = false): String =
         "unit/$unitId?freeExplore=$freeExplore"
     fun customUnitEditor(unitId: String? = null): String =
@@ -106,6 +114,13 @@ private val topLevelDestinations = listOf(
         selectedIcon = Icons.AutoMirrored.Rounded.MenuBook,
         unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
         testTag = "nav_units"
+    ),
+    TopLevelDestination(
+        route = AppRoutes.SUBJECTS,
+        labelRes = R.string.nav_subjects,
+        selectedIcon = Icons.Rounded.School,
+        unselectedIcon = Icons.Outlined.School,
+        testTag = "nav_subjects"
     ),
     TopLevelDestination(
         route = AppRoutes.REVIEW,
@@ -138,6 +153,7 @@ fun SpellingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     var showParentLockDialog by remember { mutableStateOf(false) }
     var showAboutAppDialog by remember { mutableStateOf(false) }
+    var showGoldCoinsDialog by remember { mutableStateOf(false) }
     var selectedLevelId by rememberSaveable { mutableStateOf("L01") }
 
     LaunchedEffect(statusBanner) {
@@ -166,11 +182,19 @@ fun SpellingApp(
         )
     }
 
+    if (showGoldCoinsDialog) {
+        GoldCoinsDialog(
+            goldCoins = overview.goldCoins,
+            onDismiss = { showGoldCoinsDialog = false }
+        )
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: AppRoutes.HOME
     val showTopLevelNav = currentRoute in setOf(
         AppRoutes.HOME,
         AppRoutes.UNITS,
+        AppRoutes.SUBJECTS,
         AppRoutes.REVIEW,
         AppRoutes.PROGRESS
     )
@@ -276,6 +300,9 @@ fun SpellingApp(
                                 selectedLevelId = levelId
                                 navigateTopLevel(AppRoutes.UNITS)
                             },
+                            onOpenSubjectsTrack = {
+                                navigateTopLevel(AppRoutes.SUBJECTS)
+                            },
                             onStartCustomUnit = { unitId ->
                                 viewModel.startCustomUnitPractice(unitId)
                                 navController.navigate(AppRoutes.PRACTICE)
@@ -288,6 +315,12 @@ fun SpellingApp(
                             },
                             onOpenAboutApp = {
                                 showAboutAppDialog = true
+                            },
+                            onOpenGoldCoinsDialog = {
+                                showGoldCoinsDialog = true
+                            },
+                            onToggleCelebrationAudio = {
+                                viewModel.toggleCelebrationAudio()
                             }
                         )
                     }
@@ -308,6 +341,35 @@ fun SpellingApp(
                         )
                     }
 
+                    composable(AppRoutes.SUBJECTS) {
+                        SubjectsHubScreen(
+                            subjects = overview.subjects,
+                            onOpenSubject = { subjectId ->
+                                navController.navigate(AppRoutes.subjectDetail(subjectId))
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = AppRoutes.SUBJECT_DETAIL,
+                        arguments = listOf(
+                            navArgument("subjectId") { type = NavType.StringType }
+                        )
+                    ) { backStackEntry ->
+                        val subjectId = backStackEntry.arguments?.getString("subjectId") ?: "SUB_MATH"
+                        val subjectProgress = overview.findSubjectProgress(subjectId)
+                            ?: overview.subjects.firstOrNull()
+                        if (subjectProgress != null) {
+                            SubjectDetailScreen(
+                                subjectProgress = subjectProgress,
+                                onBack = { navController.popBackStack() },
+                                onOpenUnit = { unitId ->
+                                    navController.navigate(AppRoutes.unitDetail(unitId, false))
+                                }
+                            )
+                        }
+                    }
+
                     composable(
                         route = AppRoutes.UNIT_DETAIL,
                         arguments = listOf(
@@ -320,7 +382,7 @@ fun SpellingApp(
                     ) { backStackEntry ->
                         val unitId = backStackEntry.arguments?.getString("unitId") ?: "U01"
                         val allowFreeExplore = backStackEntry.arguments?.getBoolean("freeExplore") ?: false
-                        val unitProgress = overview.units.find { it.unit.id == unitId }
+                        val unitProgress = overview.findUnitProgress(unitId)
                             ?: overview.units.firstOrNull()
                         if (unitProgress != null) {
                             UnitDetailScreen(
@@ -366,6 +428,10 @@ fun SpellingApp(
                                 onPrevious = { viewModel.goToPreviousItem() },
                                 onGoToNextStage = { nextUnitId, nextStageId ->
                                     viewModel.startStagePractice(nextUnitId, nextStageId)
+                                },
+                                celebrationAudioEnabled = overview.celebrationAudioEnabled,
+                                onToggleCelebrationAudio = {
+                                    viewModel.toggleCelebrationAudio()
                                 }
                             )
                         } else {

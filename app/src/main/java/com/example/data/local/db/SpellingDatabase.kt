@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomUnitEntity::class,
         CustomWordEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class SpellingDatabase : RoomDatabase() {
@@ -110,6 +110,37 @@ abstract class SpellingDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Safe non-destructive migration from Room v5 to v6 adding Gold Coins economy,
+         * Daily Goal tracking, and celebration audio toggle to journey_meta while bumping
+         * journey_meta.schemaVersion to 5 and preserving all existing progress.
+         */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN goldCoins INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN dailyGoalDate TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN dailyLessonsCompleted INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN dailyGoalTarget INTEGER NOT NULL DEFAULT 2"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN dailyGoalBonusClaimed INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN celebrationAudioEnabled INTEGER NOT NULL DEFAULT 1"
+                )
+                db.execSQL(
+                    "UPDATE journey_meta SET schemaVersion = 5 WHERE id = 1"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: SpellingDatabase? = null
 
@@ -120,7 +151,13 @@ abstract class SpellingDatabase : RoomDatabase() {
                     SpellingDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
+                    )
                     .build()
                     .also { INSTANCE = it }
             }

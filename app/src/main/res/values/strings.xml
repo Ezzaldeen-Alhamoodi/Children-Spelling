@@ -1,11 +1,12 @@
 <resources>
-    <string name="app_name">رحلة الإملاء</string>
+    <string name="app_name">عبقري الإملاء</string>
     <string name="app_motto">أستمع، أكتب، أكتشف!</string>
     <string name="app_subtitle">منهج تفاعلي متدرج للإملاء العربي</string>
 
     <!-- Navigation -->
     <string name="nav_home">الرئيسية</string>
     <string name="nav_units">المستويات</string>
+    <string name="nav_subjects">المواد</string>
     <string name="nav_review">المراجعة</string>
     <string name="nav_progress">تقدمي</string>
 
@@ -14,6 +15,12 @@
     <string name="home_continue_journey">واصل رحلتك</string>
     <string name="home_stars_label">النجوم</string>
     <string name="home_overall_progress">تقدم الرحلة</string>
+    <string name="home_tracks_title">مسارات التعلم</string>
+    <string name="home_track_spelling_title">مسار قواعد الإملاء</string>
+    <string name="home_track_spelling_subtitle">٤ مستويات • ١٦ وحدة متدرجة لإتقان قواعد الإملاء العربي</string>
+    <string name="home_track_subjects_title">مسار المواد الدراسية</string>
+    <string name="home_track_subjects_subtitle">مصطلحات المواد الدراسية للابتدائي والإعدادي والثانوي</string>
+    <string name="home_track_open_all_grades_badge">مفتوح لجميع الصفوف</string>
     <string name="home_current_unit_title">آخر وحدة وصلت إليها</string>
     <string name="home_levels_title">المستويات التعليمية</string>
     <string name="home_view_all_levels">عرض جميع المستويات</string>
@@ -21,6 +28,38 @@
     <string name="home_view_all_units">عرض جميع الوحدات</string>
     <string name="home_offline_badge">يعمل دون إنترنت</string>
     <string name="home_hero_description">استمع جيداً، اكتب في دفترك المدرسي، ثم اكتشف الإجابة الصحيحة!</string>
+    <string name="home_gold_coins_label">عملة ذهبية</string>
+    <string name="home_daily_goal_title">هدف اليوم: درسان</string>
+    <string name="home_daily_goal_subtitle">أكمل درسين اليوم لتكسب ٣٠ عملة ذهبية إضافية!</string>
+    <string name="home_daily_goal_progress_format">%1$s / %2$s</string>
+    <string name="home_daily_goal_completed_badge">أنجزت هدف اليوم يا عبقري!</string>
+    <string name="home_daily_goal_remaining_one">بقي درس واحد فقط لإنجاز هدف اليوم!</string>
+    <string name="home_daily_goal_remaining_two">ابدأ أول درس اليوم واجمع العملات الذهبية!</string>
+
+    <!-- Gold Coins Teaser Dialog -->
+    <string name="gold_coins_dialog_title">رصيدك من العملات الذهبية</string>
+    <string name="gold_coins_dialog_balance_format">%1$s عملة ذهبية</string>
+    <string name="gold_coins_dialog_teaser">واصل جمع العملات الذهبية كل يوم! قريباً ستتمكن من استخدامها لفتح جوائز ممتعة وشخصيات محبّبة ومفاجآت رائعة داخل «متجر العبقري».</string>
+    <string name="gold_coins_rule_correct">+٥ عملات ذهبية لكل إجابة صحيحة</string>
+    <string name="gold_coins_rule_stage">+٢٠ عملة ذهبية عند إكمال المرحلة</string>
+    <string name="gold_coins_rule_daily">+٣٠ عملة ذهبية عند إنجاز هدف اليوم</string>
+    <string name="gold_coins_dialog_close">رائع، سأجمع المزيد!</string>
+
+    <!-- Celebration Audio Toggle -->
+    <string name="sound_enabled_notice">تم تشغيل أصوات التشجيع والاحتفال</string>
+    <string name="sound_muted_notice">تم كتم أصوات التشجيع والاحتفال</string>
+
+    <!-- School Subjects Track -->
+    <string name="subjects_screen_title">مسار المواد الدراسية</string>
+    <string name="subjects_screen_subtitle">تدرّب على إملاء مصطلحات المواد الدراسية باللغة العربية الفصحى</string>
+    <string name="subjects_open_entry_banner">جميع المواد مفتوحة فوراً؛ يمكنك البدء مباشرة من المستوى التأسيسي (الابتدائي) أو المتوسط (الإعدادي) أو المتقدم (الثانوي) بحسب صفّك الدراسي.</string>
+    <string name="subject_open_button">افتح المادة</string>
+    <string name="subject_tiers_units_summary_format">%1$s مستويات دراسية • %2$s وحدات • %3$s مصطلحاً</string>
+    <string name="subject_tier_open_badge">مفتوح للبدء الفوري</string>
+    <string name="subject_unit_locked_tier_hint">أكمل الوحدة السابقة في هذا المستوى الدراسي لتفتح هذه الوحدة</string>
+    <string name="subject_unit_number_format">الوحدة %1$s</string>
+    <string name="subjects_empty_message">ستُضاف المواد الدراسية قريباً.</string>
+    <string name="progress_subjects_breakdown_title">تقدم المواد الدراسية</string>
 
     <!-- Levels & Units Screen -->
     <string name="levels_screen_title">المستويات والوحدات</string>
@@ -122,6 +161,9 @@
     <string name="completion_back_to_review">العودة إلى المراجعة</string>
     <string name="completion_star_awarded">نجمة جديدة!</string>
     <string name="completion_stage_replayed_badge">مراجعة ممتازة!</string>
+    <string name="completion_coins_earned_format">+%1$s عملة ذهبية!</string>
+    <string name="completion_daily_goal_reached_title">أنجزت هدف اليوم يا عبقري!</string>
+    <string name="completion_daily_goal_bonus_format">مكافأة هدف اليوم: +%1$s عملة ذهبية إضافية!</string>
 
     <!-- Review Screen -->
     <string name="review_screen_title">قائمة المراجعة</string>
@@ -145,6 +187,7 @@
     <string name="progress_stat_words">الكلمات المتدرَّب عليها</string>
     <string name="progress_stat_sentences">الجمل المتدرَّب عليها</string>
     <string name="progress_stat_stars">النجوم المكتسبة</string>
+    <string name="progress_stat_gold_coins">العملات الذهبية</string>
     <string name="progress_stat_review">تحتاج إلى مراجعة</string>
     <string name="progress_achievements_title">الأوسمة والإنجازات</string>
     <string name="progress_levels_breakdown_title">تقدم المستويات التعليمية</string>
@@ -222,17 +265,20 @@
     <string name="about_app_title">حول التطبيق</string>
     <string name="about_app_developer_format">المطور: %1$s</string>
     <string name="about_app_version_format">الإصدار: %1$s</string>
-    <string name="about_app_description">تطبيق تعليمي عربي يعمل دون إنترنت لتطوير مهارات الإملاء والكتابة الصحيحة لطلاب الصف الثالث الأساسي بأسلوب تفاعلي مشجّع.</string>
+    <string name="about_app_description">تطبيق «عبقري الإملاء» تطبيق تعليمي عربي يعمل دون إنترنت لتطوير مهارات الإملاء والكتابة الصحيحة للطلاب بأسلوب تفاعلي مشجّع ومرح.</string>
     <string name="about_app_close">إغلاق</string>
 
     <!-- Content Descriptions -->
-    <string name="cd_hero_illustration">رسم تعليمي لدفتر الإملاء والنجوم</string>
+    <string name="cd_hero_illustration">شخصية عبقري الإملاء يقرأ كتاباً مفتوحاً مع حرف الضاد</string>
     <string name="cd_trophy_illustration">كأس الإنجاز والنجوم</string>
     <string name="cd_notebook_illustration">دفتر مدرسي وقلم للتدريب على الإملاء</string>
     <string name="cd_star_icon">نجمة مكافأة</string>
+    <string name="cd_gold_coin_icon">رصيد العملات الذهبية</string>
     <string name="cd_audio_icon">تشغيل الصوت</string>
     <string name="cd_slow_audio_icon">تشغيل النطق البطيء</string>
     <string name="cd_rule_hint_icon">تلميح القاعدة الإملائية</string>
     <string name="cd_parent_mode_icon">وضع ولي الأمر</string>
     <string name="cd_about_app_icon">حول التطبيق</string>
+    <string name="cd_sound_on_icon">أصوات التشجيع مفعّلة، اضغط للكتم</string>
+    <string name="cd_sound_off_icon">أصوات التشجيع مكتومة، اضغط للتشغيل</string>
 </resources>

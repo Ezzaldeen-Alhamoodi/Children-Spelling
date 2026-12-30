@@ -4,6 +4,9 @@ import android.content.Context
 import com.example.data.model.CurriculumData
 import com.example.data.model.LevelInfo
 import com.example.data.model.SentenceItem
+import com.example.data.model.SubjectContentFile
+import com.example.data.model.SubjectData
+import com.example.data.model.SubjectInfo
 import com.example.data.model.UnitInfo
 import com.example.data.model.WordItem
 import com.squareup.moshi.Moshi
@@ -42,7 +45,7 @@ class CurriculumLoader(private val context: Context) {
 
             for (level in levels) {
                 val levelUnits = unitsAdapter.fromJson(readAssetText(level.unitsFile))
-                    ?.map { unit -> if (unit.levelId.isBlank()) unit.copy(levelId = level.id) else unit.copy(levelId = level.id) }
+                    ?.map { unit -> unit.copy(levelId = level.id, subjectId = null) }
                     .orEmpty()
                 val levelWords = wordsAdapter.fromJson(readAssetText(level.wordsFile)).orEmpty()
                 val levelSentences = sentencesAdapter.fromJson(readAssetText(level.sentencesFile)).orEmpty()
@@ -52,12 +55,47 @@ class CurriculumLoader(private val context: Context) {
                 allSentences.addAll(levelSentences)
             }
 
+            val subjects = loadSchoolSubjects()
+
             return CurriculumData(
                 levels = levels.sortedBy { it.order },
                 units = allUnits.sortedBy { it.order },
                 words = allWords,
-                sentences = allSentences
+                sentences = allSentences,
+                subjects = subjects
             ).also { cachedCurriculum = it }
+        }
+    }
+
+    private fun loadSchoolSubjects(): List<SubjectData> {
+        val subjectsType = Types.newParameterizedType(List::class.java, SubjectInfo::class.java)
+        val subjectsAdapter = moshi.adapter<List<SubjectInfo>>(subjectsType)
+        val contentAdapter = moshi.adapter(SubjectContentFile::class.java)
+
+        val manifestText = runCatching { readAssetText(SUBJECTS_MANIFEST_PATH) }.getOrNull()
+        if (manifestText.isNullOrBlank()) return emptyList()
+
+        val manifestEntries = subjectsAdapter.fromJson(manifestText).orEmpty().sortedBy { it.order }
+        return manifestEntries.mapNotNull { subjectInfo ->
+            val contentText = runCatching { readAssetText(subjectInfo.contentFile) }.getOrNull()
+                ?: return@mapNotNull null
+            val content = contentAdapter.fromJson(contentText) ?: return@mapNotNull null
+            val normalizedUnits = content.units.map { unit ->
+                val resolvedTierId = unit.tierId?.takeIf { it.isNotBlank() } ?: unit.levelId
+                unit.copy(
+                    subjectId = subjectInfo.id,
+                    tierId = resolvedTierId,
+                    levelId = resolvedTierId
+                )
+            }.sortedBy { it.order }
+
+            SubjectData(
+                subject = subjectInfo,
+                tiers = content.tiers.sortedBy { it.order },
+                units = normalizedUnits,
+                words = content.words,
+                sentences = content.sentences
+            )
         }
     }
 
@@ -92,5 +130,6 @@ class CurriculumLoader(private val context: Context) {
 
     companion object {
         const val LEVELS_MANIFEST_PATH = "data/levels.json"
+        const val SUBJECTS_MANIFEST_PATH = "data/subjects/subjects.json"
     }
 }

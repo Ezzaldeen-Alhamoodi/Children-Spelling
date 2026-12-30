@@ -74,6 +74,7 @@ data class SpellingBackupPayload(
     val schemaVersion: Int = 0,
     val exportedAt: Long = 0L,
     val totalStars: Int = 0,
+    val goldCoins: Int = 0,
     val lastUnitId: String = "U01",
     val lastStageId: String = "U01_S1",
     val completedStages: List<BackupCompletedStage> = emptyList(),
@@ -128,7 +129,7 @@ object ProgressBackupSerializer {
             return BackupValidationResult.Invalid("الملف فارغ ولا يحتوي على نسخة احتياطية صالحة.")
         }
         if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
-            return BackupValidationResult.Invalid("صيغة الملف غير صحيحة. يرجى اختيار ملف نسخة احتياطية من تطبيق «رحلة الإملاء».")
+            return BackupValidationResult.Invalid("صيغة الملف غير صحيحة. يرجى اختيار ملف نسخة احتياطية من تطبيق «عبقري الإملاء».")
         }
 
         val payload = try {
@@ -138,12 +139,12 @@ object ProgressBackupSerializer {
         } ?: return BackupValidationResult.Invalid("تعذر قراءة ملف النسخة الاحتياطية لأنه تالف أو غير متوافق.")
 
         if (payload.appId != SpellingBackupPayload.EXPECTED_APP_ID) {
-            return BackupValidationResult.Invalid("هذا الملف لا يخص تطبيق «رحلة الإملاء». لم يتم تغيير أي بيانات.")
+            return BackupValidationResult.Invalid("هذا الملف لا يخص تطبيق «عبقري الإملاء». لم يتم تغيير أي بيانات.")
         }
         if (payload.schemaVersion < 1 || payload.schemaVersion > JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION) {
             return BackupValidationResult.Invalid("إصدار النسخة الاحتياطية غير مدعوم حالياً. لم يتم تعديل تقدم الطفل.")
         }
-        if (payload.totalStars < 0) {
+        if (payload.totalStars < 0 || payload.goldCoins < 0) {
             return BackupValidationResult.Invalid("بيانات النجوم داخل الملف غير صالحة. لم يتم تغيير أي بيانات.")
         }
 

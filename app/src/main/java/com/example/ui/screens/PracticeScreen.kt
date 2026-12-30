@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -82,6 +83,9 @@ import com.example.data.model.PracticeItemType
 import com.example.data.model.SelfAssessmentStatus
 import com.example.ui.ArabicLabels
 import com.example.ui.components.BundledIllustration
+import com.example.ui.components.CelebrationOverlay
+import com.example.ui.components.DailyGoalIllustration
+import com.example.ui.components.GoldCoinVectorIcon
 import com.example.ui.components.KeyboardDictationSection
 import com.example.ui.components.StatusPill
 import com.example.ui.components.buildHighlightedArabicText
@@ -95,6 +99,7 @@ import com.example.ui.theme.SkyIndigo
 import com.example.ui.theme.SkyIndigoContainer
 import com.example.ui.theme.StarGold
 import com.example.ui.theme.StarGoldSoft
+import com.example.viewmodel.FeedbackBannerTone
 import com.example.viewmodel.PracticeSessionState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -117,6 +122,8 @@ fun PracticeScreen(
     onAddMistakeAndContinueFromKeyboard: () -> Unit,
     onPrevious: () -> Unit,
     onGoToNextStage: (unitId: String, stageId: String) -> Unit,
+    celebrationAudioEnabled: Boolean = true,
+    onToggleCelebrationAudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -203,6 +210,31 @@ fun PracticeScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.testTag("practice_counter_pill")
                 )
+                IconButton(
+                    onClick = onToggleCelebrationAudio,
+                    modifier = Modifier.testTag("practice_sound_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (celebrationAudioEnabled) {
+                            Icons.AutoMirrored.Rounded.VolumeUp
+                        } else {
+                            Icons.AutoMirrored.Rounded.VolumeOff
+                        },
+                        contentDescription = stringResource(
+                            if (celebrationAudioEnabled) {
+                                R.string.cd_sound_on_icon
+                            } else {
+                                R.string.cd_sound_off_icon
+                            }
+                        ),
+                        tint = if (celebrationAudioEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
 
             // Pinned Stage Progress Bar
@@ -217,15 +249,41 @@ fun PracticeScreen(
                 strokeCap = StrokeCap.Round
             )
 
-            // Non-blocking Encouraging Feedback Banner after Self-Assessment
+            // Non-blocking Animated Spoken + Written Encouragement Banner
             AnimatedVisibility(
                 visible = !session.lastFeedbackMessage.isNullOrBlank(),
                 enter = fadeIn() + expandVertically()
             ) {
+                val bannerContainer = when (session.lastFeedbackTone) {
+                    FeedbackBannerTone.PRAISE -> MeadowSuccessContainer
+                    FeedbackBannerTone.ENCOURAGE -> StarGoldSoft
+                    FeedbackBannerTone.REVIEW -> SkyIndigoContainer
+                }
+                val bannerBorder = when (session.lastFeedbackTone) {
+                    FeedbackBannerTone.PRAISE -> MeadowSuccess.copy(alpha = 0.45f)
+                    FeedbackBannerTone.ENCOURAGE -> MarigoldSecondary.copy(alpha = 0.55f)
+                    FeedbackBannerTone.REVIEW -> SkyIndigo.copy(alpha = 0.45f)
+                }
+                val bannerTextColor = when (session.lastFeedbackTone) {
+                    FeedbackBannerTone.PRAISE -> Color(0xFF0A472A)
+                    FeedbackBannerTone.ENCOURAGE -> Color(0xFF6B4200)
+                    FeedbackBannerTone.REVIEW -> Color(0xFF1A347A)
+                }
+                val bannerIcon = when (session.lastFeedbackTone) {
+                    FeedbackBannerTone.PRAISE -> Icons.Rounded.Star
+                    FeedbackBannerTone.ENCOURAGE -> Icons.Rounded.AutoFixHigh
+                    FeedbackBannerTone.REVIEW -> Icons.Rounded.BookmarkAdd
+                }
+                val bannerIconTint = when (session.lastFeedbackTone) {
+                    FeedbackBannerTone.PRAISE -> StarGold
+                    FeedbackBannerTone.ENCOURAGE -> MarigoldSecondary
+                    FeedbackBannerTone.REVIEW -> SkyIndigo
+                }
+
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MeadowSuccessContainer,
-                    border = BorderStroke(1.dp, MeadowSuccess.copy(alpha = 0.45f)),
+                    color = bannerContainer,
+                    border = BorderStroke(1.2.dp, bannerBorder),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("self_assessment_feedback_banner")
@@ -236,16 +294,16 @@ fun PracticeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Star,
+                            imageVector = bannerIcon,
                             contentDescription = null,
-                            tint = StarGold,
-                            modifier = Modifier.size(20.dp)
+                            tint = bannerIconTint,
+                            modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = session.lastFeedbackMessage.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0A472A)
+                            color = bannerTextColor
                         )
                     }
                 }
@@ -659,6 +717,12 @@ fun PracticeScreen(
                 )
             }
         }
+
+        // Non-blocking Fireworks, Flowers & Sparkle Stars Celebration Overlay
+        CelebrationOverlay(
+            event = session.celebrationEvent,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -1078,6 +1142,76 @@ private fun StageCompletionView(
                 textAlign = TextAlign.Center
             )
 
+            if (result != null && result.stageBonusCoins > 0) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFFFF3C4),
+                    border = BorderStroke(1.5.dp, Color(0xFFE69100).copy(alpha = 0.6f)),
+                    modifier = Modifier.testTag("completion_coins_badge")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GoldCoinVectorIcon(modifier = Modifier.size(24.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.completion_coins_earned_format,
+                                ArabicNumberFormatter.format(result.stageBonusCoins)
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF6B4200)
+                        )
+                    }
+                }
+            }
+
+            if (result?.dailyGoalReachedNow == true) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = StarGoldSoft,
+                    border = BorderStroke(1.8.dp, StarGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("completion_daily_goal_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        DailyGoalIllustration(
+                            completed = true,
+                            modifier = Modifier.size(52.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.completion_daily_goal_reached_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF6B4200)
+                            )
+                            if (result.dailyGoalBonusCoins > 0) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.completion_daily_goal_bonus_format,
+                                        ArabicNumberFormatter.format(result.dailyGoalBonusCoins)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF8C5300)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             session.lastFeedbackMessage?.takeIf { it.isNotBlank() }?.let { feedback ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -1198,5 +1332,11 @@ private fun StageCompletionView(
                 )
             }
         }
+
+        // Festive non-blocking celebration overlay on stage completion & daily goal
+        CelebrationOverlay(
+            event = session.celebrationEvent,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

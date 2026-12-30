@@ -53,7 +53,7 @@ import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
 import com.example.data.repository.ReviewEntryUi
 import com.example.ui.ArabicLabels
-import com.example.ui.components.BundledIllustration
+import com.example.ui.components.ReviewMascotIllustration
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.SkyIndigo
@@ -93,17 +93,29 @@ fun ReviewScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.review_screen_title),
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ReviewMascotIllustration(
+                        modifier = Modifier.size(56.dp)
                     )
-                    Text(
-                        text = stringResource(R.string.review_screen_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.review_screen_title),
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = stringResource(R.string.review_screen_subtitle),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -316,13 +328,8 @@ private fun EmptyReviewCard(onExploreUnits: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            BundledIllustration(
-                drawableRes = R.drawable.img_review_trophy_1798645089666,
-                contentDescription = stringResource(R.string.cd_trophy_illustration),
-                modifier = Modifier
-                    .fillMaxWidth(0.75f)
-                    .aspectRatio(4f / 3f)
-                    .clip(RoundedCornerShape(22.dp))
+            ReviewMascotIllustration(
+                modifier = Modifier.size(140.dp)
             )
             Text(
                 text = stringResource(R.string.review_empty_title),

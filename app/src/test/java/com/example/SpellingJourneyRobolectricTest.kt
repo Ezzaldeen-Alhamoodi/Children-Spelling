@@ -361,7 +361,8 @@ class SpellingJourneyRobolectricTest {
 
     @Test
     fun appNameResourceMatchesArabicBrand() {
-        assertEquals("رحلة الإملاء", context.getString(R.string.app_name))
+        assertEquals("عبقري الإملاء", context.getString(R.string.app_name))
+        assertEquals("com.aistudio.arabicspelling.rmkztq", context.packageName)
     }
 
     @Test
@@ -519,7 +520,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_1_2,
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
-                    SpellingDatabase.MIGRATION_4_5
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
                 )
                 .build()
 
@@ -648,7 +650,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_1_2,
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
-                    SpellingDatabase.MIGRATION_4_5
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
                 )
                 .build()
 
@@ -1007,13 +1010,14 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_1_2,
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
-                    SpellingDatabase.MIGRATION_4_5
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
                 )
                 .build()
 
             val meta = migratedDb.progressDao().getJourneyMeta()
             assertNotNull(meta)
-            assertEquals(4, meta?.schemaVersion)
+            assertEquals(5, meta?.schemaVersion)
             assertEquals(JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION, meta?.schemaVersion)
             assertEquals(5, meta?.totalStars)
             assertEquals("U02_S2", meta?.lastStageId)
@@ -1161,7 +1165,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_1_2,
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
-                    SpellingDatabase.MIGRATION_4_5
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
                 )
                 .build()
             val repo1 = SpellingRepository(CurriculumLoader(context), db1.progressDao())
@@ -1180,7 +1185,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_1_2,
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
-                    SpellingDatabase.MIGRATION_4_5
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
                 )
                 .build()
             val repo2 = SpellingRepository(CurriculumLoader(context), db2.progressDao())
@@ -1355,18 +1361,596 @@ class SpellingJourneyRobolectricTest {
         }
     }
 
+    @Test
+    fun schoolSubjectsDualTrackTotalsHighlightAndPureArabicIntegrity() {
+        val latinRegex = Regex("[A-Za-z]")
+        val curriculum = repository.getCurriculum()
+
+        // Combined dual-track totals:
+        // 16 core + 4 Math + 4 Arabic + 4 Science + 4 Islamic + 4 Social Studies = 36 units (144 stages),
+        // 120 + 32*5 = 280 words,
+        // 188 + 48*5 = 428 sentences
+        assertEquals(16, curriculum.units.size)
+        assertEquals(5, curriculum.subjects.size)
+        assertEquals(20, curriculum.subjectUnits.size)
+        assertEquals(36, curriculum.allUnits.size)
+        assertEquals(144, curriculum.allUnits.sumOf { it.stages.size })
+        assertEquals(280, curriculum.allWords.size)
+        assertEquals(428, curriculum.allSentences.size)
+
+        // Collision-free unique IDs across ALL tracks and subjects combined
+        assertEquals(36, curriculum.allUnits.map { it.id }.toSet().size)
+        assertEquals(144, curriculum.allUnits.flatMap { it.stages }.map { it.id }.toSet().size)
+        assertEquals(280, curriculum.allWords.map { it.id }.toSet().size)
+        assertEquals(428, curriculum.allSentences.map { it.id }.toSet().size)
+
+        assertEquals(
+            listOf("SUB_MATH", "SUB_ARABIC", "SUB_SCI", "SUB_ISL", "SUB_SOC"),
+            curriculum.subjects.map { it.subject.id }
+        )
+        assertEquals(
+            listOf("الرياضيات", "اللغة العربية", "العلوم", "التربية الإسلامية", "الاجتماعيات"),
+            curriculum.subjects.map { it.subject.title }
+        )
+
+        val expectedTierTitles = listOf(
+            "المستوى التأسيسي (الابتدائي)",
+            "المستوى المتوسط (الإعدادي)",
+            "المستوى المتقدم (الثانوي)"
+        )
+
+        for (subjectData in curriculum.subjects) {
+            val subjectId = subjectData.subject.id
+            assertFalse(latinRegex.containsMatchIn(subjectData.subject.title))
+            assertFalse(latinRegex.containsMatchIn(subjectData.subject.subtitle))
+            assertEquals(3, subjectData.tiers.size)
+            assertEquals(expectedTierTitles, subjectData.tiers.map { it.title })
+            subjectData.tiers.forEach { tier ->
+                assertFalse(latinRegex.containsMatchIn(tier.title))
+                assertFalse(latinRegex.containsMatchIn(tier.subtitle))
+            }
+
+            // Each subject has 4 units (16 stages), 32 unique words, and 48 sentences
+            assertEquals(4, subjectData.units.size)
+            assertEquals(32, subjectData.words.size)
+            assertEquals(32, subjectData.words.map { it.word.trim() }.toSet().size)
+            assertEquals(48, subjectData.sentences.size)
+
+            val subjectWordIds = subjectData.words.map { it.id }.toSet()
+            val subjectStageIds = subjectData.units.flatMap { it.stages }.map { it.id }.toSet()
+
+            for (unit in subjectData.units) {
+                assertTrue(unit.isSubjectUnit)
+                assertEquals(subjectId, unit.subjectId)
+                assertEquals(4, unit.stages.size)
+                assertFalse(latinRegex.containsMatchIn(unit.title))
+                assertFalse(latinRegex.containsMatchIn(unit.topic))
+                assertFalse(latinRegex.containsMatchIn(unit.description))
+                assertFalse(latinRegex.containsMatchIn(unit.achievementTitle))
+                assertFalse(latinRegex.containsMatchIn(unit.achievementDescription))
+                unit.stages.forEach { st ->
+                    assertFalse(latinRegex.containsMatchIn(st.title))
+                    assertFalse(latinRegex.containsMatchIn(st.subtitle))
+                    assertFalse(latinRegex.containsMatchIn(st.description))
+                    st.recycledWordIds.forEach { id ->
+                        assertTrue("Recycled word $id must belong to $subjectId", id in subjectWordIds)
+                    }
+                }
+                assertEquals(8, subjectData.words.count { it.unitId == unit.id && it.stageId == "${unit.id}_S1" })
+                assertEquals(5, subjectData.sentences.count { it.unitId == unit.id && it.stageId == "${unit.id}_S2" })
+                assertEquals(4, subjectData.sentences.count { it.unitId == unit.id && it.stageId == "${unit.id}_S3" })
+                assertEquals(3, subjectData.sentences.count { it.unitId == unit.id && it.stageId == "${unit.id}_S4" })
+            }
+
+            for (word in subjectData.words) {
+                assertTrue(word.stageId in subjectStageIds)
+                assertFalse(word.highlightPart.isNullOrBlank())
+                assertFalse(word.ruleHint.isNullOrBlank())
+                assertFalse(latinRegex.containsMatchIn(word.displayWord))
+                assertFalse(latinRegex.containsMatchIn(word.highlightPart!!))
+                assertFalse(latinRegex.containsMatchIn(word.ruleHint!!))
+                assertNotNull("$subjectId highlightPart did not match displayWord (${word.id})", findArabicHighlightRange(word.displayWord, word.highlightPart))
+                assertNotNull("$subjectId highlightPart did not match plain word (${word.id})", findArabicHighlightRange(word.word, word.highlightPart))
+                val styled = buildHighlightedArabicText(word.displayWord, word.highlightPart)
+                assertEquals(1, styled.spanStyles.size)
+                assertNull(styled.spanStyles.first().item.fontWeight)
+                assertNull(styled.spanStyles.first().item.fontFamily)
+            }
+
+            for (sentence in subjectData.sentences) {
+                assertTrue(sentence.stageId in subjectStageIds)
+                assertFalse(latinRegex.containsMatchIn(sentence.displaySentence))
+                val tokenCount = sentence.sentence.trim().split(Regex("\\s+")).size
+                assertTrue("$subjectId sentence ${sentence.id} should have 4..6 words (got $tokenCount)", tokenCount in 4..6)
+                assertEquals("$subjectId sentence ${sentence.id} wordCount mismatch", tokenCount, sentence.wordCount)
+                assertTrue(sentence.knownWords.isNotEmpty())
+                assertTrue(sentence.newWords.isNotEmpty())
+                assertTrue(sentence.spellingSkills.isNotEmpty())
+            }
+        }
+
+        // Seamless offline TTS fallback for all 5 subjects at 1.0x and 0.75x
+        val player = AndroidDictationAudioPlayer(context)
+        try {
+            player.play("MATH_W012", "audio/words/MATH_W012.mp3", "مِئَة", slowMode = false)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.play("ARABIC_W001", "audio/words/ARABIC_W001.mp3", "مُبْتَدَأ", slowMode = true)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.play("SCI_W001", "audio/words/SCI_W001.mp3", "بِيئَة", slowMode = false)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.play("ISL_W001", "audio/words/ISL_W001.mp3", "وُضُوء", slowMode = false)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.play("SOC_W001", "audio/words/SOC_W001.mp3", "خَرِيطَة", slowMode = false)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.play("SOC_S037", "audio/sentences/SOC_S037.mp3", "يُنَظِّمُ الدُّسْتُورُ الْقَوَانِينَ وَيَحْفَظُ السِّيَادَةَ.", slowMode = true)
+            assertTrue(player.playbackState.value is AudioPlaybackState.Playing)
+            player.stop()
+        } finally {
+            player.release()
+        }
+    }
+
+    @Test
+    fun schoolSubjectsOpenEntryUnlockingAndProgressIsolation() = runBlocking {
+        val initial = repository.observeJourneyOverview().first()
+        assertEquals(36, initial.totalUnitsCount)
+        assertEquals(144, initial.totalStagesCount)
+        assertEquals(280, initial.totalWordsCount)
+        assertEquals(428, initial.totalSentencesCount)
+
+        // Verify ALL FIVE subjects follow the exact Open-Entry Unlocking rule
+        for (subjectId in listOf("SUB_MATH", "SUB_ARABIC", "SUB_SCI", "SUB_ISL", "SUB_SOC")) {
+            val subjectProgress = initial.findSubjectProgress(subjectId)
+            assertNotNull("Expected subject $subjectId", subjectProgress)
+            assertEquals(3, subjectProgress!!.tiers.size)
+            assertEquals(4, subjectProgress.totalUnitsCount)
+
+            val elemUnit1 = initial.findUnitProgress("${subjectId}_U1")!!
+            val prepUnit1 = initial.findUnitProgress("${subjectId}_U2")!!
+            val prepUnit2 = initial.findUnitProgress("${subjectId}_U3")!!
+            val secUnit1 = initial.findUnitProgress("${subjectId}_U4")!!
+
+            assertEquals("$subjectId U1 (الابتدائي) must be immediately AVAILABLE", UnitStatus.AVAILABLE, elemUnit1.status)
+            assertEquals(StageStatus.AVAILABLE, elemUnit1.stages[0].status)
+            assertEquals(StageStatus.LOCKED, elemUnit1.stages[1].status)
+
+            assertEquals("$subjectId U2 (الإعدادي 1) must be immediately AVAILABLE", UnitStatus.AVAILABLE, prepUnit1.status)
+            assertEquals(StageStatus.AVAILABLE, prepUnit1.stages[0].status)
+
+            assertEquals("$subjectId U3 (الإعدادي 2) must start LOCKED until U2 completes", UnitStatus.LOCKED, prepUnit2.status)
+            assertEquals(StageStatus.LOCKED, prepUnit2.stages[0].status)
+
+            assertEquals("$subjectId U4 (الثانوي 1) must be immediately AVAILABLE", UnitStatus.AVAILABLE, secUnit1.status)
+            assertEquals(StageStatus.AVAILABLE, secUnit1.stages[0].status)
+        }
+
+        // Practice & mark words from Social Studies & Islamic Education as MISTAKE -> enter Review safely
+        val socialPrepStage1Items = repository.getPracticeItemsForStage("SUB_SOC_U2", "SUB_SOC_U2_S1")
+        assertEquals(8, socialPrepStage1Items.size)
+        repository.recordSelfAssessment(socialPrepStage1Items.first { it.id == "SOC_W015" }, SelfAssessmentStatus.MISTAKE)
+
+        val islamicPrepStage1Items = repository.getPracticeItemsForStage("SUB_ISL_U2", "SUB_ISL_U2_S1")
+        repository.recordSelfAssessment(islamicPrepStage1Items.first { it.id == "ISL_W015" }, SelfAssessmentStatus.MISTAKE)
+
+        // Complete all 4 stages of Social Studies Unit 1 of الإعدادي (SUB_SOC_U2) -> unlocks SUB_SOC_U3 ONLY!
+        repository.completeStage("SUB_SOC_U2", "SUB_SOC_U2_S1")
+        repository.completeStage("SUB_SOC_U2", "SUB_SOC_U2_S2")
+        repository.completeStage("SUB_SOC_U2", "SUB_SOC_U2_S3")
+        val socialPrepResult = repository.completeStage("SUB_SOC_U2", "SUB_SOC_U2_S4")
+
+        assertTrue(socialPrepResult.unitCompleted)
+        assertEquals("خبير التضاريس والمناخ", socialPrepResult.unlockedAchievementTitle)
+        assertEquals("SUB_SOC_U3", socialPrepResult.nextUnitId)
+
+        val afterSocialPrep = repository.observeJourneyOverview().first()
+        assertEquals(4, afterSocialPrep.totalStars)
+        assertEquals(1, afterSocialPrep.completedUnitsCount)
+        assertTrue("SOC_W015" in afterSocialPrep.reviewItemIds)
+        assertTrue("ISL_W015" in afterSocialPrep.reviewItemIds)
+        assertTrue(afterSocialPrep.reviewEntries.any { it.item.id == "SOC_W015" })
+
+        // Core journey pointer remains untouched AND other subjects' Unit 2 of الإعدادي remain isolated & locked!
+        assertEquals("U01", afterSocialPrep.lastUnitId)
+        assertEquals("U01_S1", afterSocialPrep.lastStageId)
+        assertEquals(UnitStatus.LOCKED, afterSocialPrep.findUnitProgress("SUB_MATH_U3")?.status)
+        assertEquals(UnitStatus.LOCKED, afterSocialPrep.findUnitProgress("SUB_ARABIC_U3")?.status)
+        assertEquals(UnitStatus.LOCKED, afterSocialPrep.findUnitProgress("SUB_SCI_U3")?.status)
+        assertEquals(UnitStatus.LOCKED, afterSocialPrep.findUnitProgress("SUB_ISL_U3")?.status)
+
+        // Social Studies SUB_SOC_U2 is COMPLETED and SUB_SOC_U3 is now AVAILABLE!
+        assertEquals(UnitStatus.COMPLETED, afterSocialPrep.findUnitProgress("SUB_SOC_U2")?.status)
+        val socialPrepUnit2Unlocked = afterSocialPrep.findUnitProgress("SUB_SOC_U3")!!
+        assertEquals(UnitStatus.AVAILABLE, socialPrepUnit2Unlocked.status)
+        assertEquals(StageStatus.AVAILABLE, socialPrepUnit2Unlocked.stages[0].status)
+
+        // Completing single-unit High-School Social Studies tier (SUB_SOC_U4) returns nextUnitId == null
+        repository.completeStage("SUB_SOC_U4", "SUB_SOC_U4_S1")
+        repository.completeStage("SUB_SOC_U4", "SUB_SOC_U4_S2")
+        repository.completeStage("SUB_SOC_U4", "SUB_SOC_U4_S3")
+        val socialSecResult = repository.completeStage("SUB_SOC_U4", "SUB_SOC_U4_S4")
+        assertTrue(socialSecResult.unitCompleted)
+        assertEquals("باحث التاريخ والاقتصاد", socialSecResult.unlockedAchievementTitle)
+        assertNull(socialSecResult.nextUnitId)
+    }
+
+    @Test
+    fun feedbackPhraseManagerHasRichArabicPoolsAndNeverRepeatsConsecutively() {
+        val manager = com.example.audio.FeedbackPhraseManager(kotlin.random.Random(42))
+        val latinRegex = Regex("[A-Za-z]")
+
+        assertTrue(
+            "Expected at least 12 Arabic praise phrases, got ${com.example.audio.FeedbackPhraseManager.PRAISE_PHRASES.size}",
+            com.example.audio.FeedbackPhraseManager.PRAISE_PHRASES.size >= 12
+        )
+        assertTrue(
+            "Expected at least 10 Arabic mistake phrases, got ${com.example.audio.FeedbackPhraseManager.MISTAKE_PHRASES.size}",
+            com.example.audio.FeedbackPhraseManager.MISTAKE_PHRASES.size >= 10
+        )
+
+        com.example.audio.FeedbackPhraseManager.PRAISE_PHRASES.forEach { phrase ->
+            assertTrue(phrase.isNotBlank())
+            assertFalse("Latin characters found in praise phrase: $phrase", latinRegex.containsMatchIn(phrase))
+        }
+        com.example.audio.FeedbackPhraseManager.MISTAKE_PHRASES.forEach { phrase ->
+            assertTrue(phrase.isNotBlank())
+            assertFalse("Latin characters found in mistake phrase: $phrase", latinRegex.containsMatchIn(phrase))
+        }
+
+        // Pull 200 consecutive praise phrases: zero consecutive repeats & covers entire pool
+        val seenPraise = mutableSetOf<String>()
+        var lastPraise: String? = null
+        repeat(200) {
+            val next = manager.nextPraise()
+            assertTrue("Consecutive duplicate praise phrase: $next", next != lastPraise)
+            lastPraise = next
+            seenPraise.add(next)
+        }
+        assertEquals(com.example.audio.FeedbackPhraseManager.PRAISE_PHRASES.size, seenPraise.size)
+
+        // Pull 200 consecutive mistake phrases: zero consecutive repeats & covers entire pool
+        val seenMistake = mutableSetOf<String>()
+        var lastMistake: String? = null
+        repeat(200) {
+            val next = manager.nextMistake()
+            assertTrue("Consecutive duplicate mistake phrase: $next", next != lastMistake)
+            lastMistake = next
+            seenMistake.add(next)
+        }
+        assertEquals(com.example.audio.FeedbackPhraseManager.MISTAKE_PHRASES.size, seenMistake.size)
+    }
+
+    @Test
+    fun dailyGoalAndGoldCoinsEconomyAwardsCoinsNeverDeductsAndResetsOnNewCalendarDay() = runBlocking {
+        var fakeDate = "2026-05-10"
+        val dateAwareRepo = SpellingRepository(
+            curriculumLoader = CurriculumLoader(context),
+            progressDao = database.progressDao(),
+            currentDateProvider = { fakeDate }
+        )
+
+        val initial = dateAwareRepo.observeJourneyOverview().first()
+        assertEquals(0, initial.goldCoins)
+        assertEquals(0, initial.dailyLessonsCompleted)
+        assertEquals(2, initial.dailyGoalTarget)
+        assertFalse(initial.isDailyGoalReached)
+        assertTrue(initial.celebrationAudioEnabled)
+
+        // 1. Correct answer awards +5 gold coins (anti-farming prevents duplicate +5 on same mastered word)
+        val stage1Items = dateAwareRepo.getPracticeItemsForStage("U01", "U01_S1")
+        val r1 = dateAwareRepo.recordSelfAssessment(stage1Items[0], SelfAssessmentStatus.MASTERED)
+        assertEquals(JourneyMetaEntity.COINS_PER_CORRECT_ANSWER, r1.coinsAwarded)
+        assertEquals(5, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+
+        val r1Repeat = dateAwareRepo.recordSelfAssessment(stage1Items[0], SelfAssessmentStatus.MASTERED)
+        assertEquals(0, r1Repeat.coinsAwarded)
+        assertEquals(5, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+
+        // 2. Mistake & Needs Review NEVER deduct gold coins
+        val rMistake = dateAwareRepo.recordSelfAssessment(stage1Items[1], SelfAssessmentStatus.MISTAKE)
+        assertEquals(0, rMistake.coinsAwarded)
+        val rReview = dateAwareRepo.recordSelfAssessment(stage1Items[2], SelfAssessmentStatus.NEEDS_REVIEW)
+        assertEquals(0, rReview.coinsAwarded)
+        assertEquals(5, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+
+        // Fixing a mistake later to MASTERED DOES award +5!
+        val rFixed = dateAwareRepo.recordSelfAssessment(stage1Items[1], SelfAssessmentStatus.MASTERED)
+        assertEquals(5, rFixed.coinsAwarded)
+        assertEquals(10, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+
+        // 3. Complete Lesson 1 today -> +20 stage bonus, daily goal 1 / 2
+        val stage1Done = dateAwareRepo.completeStage("U01", "U01_S1")
+        assertEquals(20, stage1Done.stageBonusCoins)
+        assertEquals(0, stage1Done.dailyGoalBonusCoins)
+        assertFalse(stage1Done.dailyGoalReachedNow)
+        val afterLesson1 = dateAwareRepo.observeJourneyOverview().first()
+        assertEquals(30, afterLesson1.goldCoins)
+        assertEquals(1, afterLesson1.dailyLessonsCompleted)
+        assertFalse(afterLesson1.isDailyGoalReached)
+
+        // 4. Complete Lesson 2 today -> +20 stage bonus AND +30 daily goal bonus (once per day!), daily goal 2 / 2
+        val stage2Done = dateAwareRepo.completeStage("U01", "U01_S2")
+        assertEquals(20, stage2Done.stageBonusCoins)
+        assertEquals(30, stage2Done.dailyGoalBonusCoins)
+        assertTrue(stage2Done.dailyGoalReachedNow)
+        val afterLesson2 = dateAwareRepo.observeJourneyOverview().first()
+        assertEquals(80, afterLesson2.goldCoins)
+        assertEquals(2, afterLesson2.dailyLessonsCompleted)
+        assertTrue(afterLesson2.isDailyGoalReached)
+        assertTrue(afterLesson2.dailyGoalBonusClaimed)
+
+        // 5. Completing a 3rd lesson on the SAME calendar day awards +20 stage coins but does NOT double-award +30 daily bonus
+        val stage3Done = dateAwareRepo.completeStage("U01", "U01_S3")
+        assertEquals(20, stage3Done.stageBonusCoins)
+        assertEquals(0, stage3Done.dailyGoalBonusCoins)
+        assertFalse(stage3Done.dailyGoalReachedNow)
+        assertEquals(100, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+
+        // 6. Toggle celebration audio mute persists in Room
+        dateAwareRepo.setCelebrationAudioEnabled(false)
+        assertFalse(dateAwareRepo.observeJourneyOverview().first().celebrationAudioEnabled)
+        dateAwareRepo.setCelebrationAudioEnabled(true)
+        assertTrue(dateAwareRepo.observeJourneyOverview().first().celebrationAudioEnabled)
+
+        // 7. Advance local calendar date to next day -> Daily Goal auto-resets to 0 / 2 while Gold Coins stay 100!
+        fakeDate = "2026-05-11"
+        val nextDayStart = dateAwareRepo.observeJourneyOverview().first()
+        assertEquals(100, nextDayStart.goldCoins)
+        assertEquals(0, nextDayStart.dailyLessonsCompleted)
+        assertFalse(nextDayStart.isDailyGoalReached)
+        assertFalse(nextDayStart.dailyGoalBonusClaimed)
+
+        // Completing 2 lessons on the new day awards +30 daily goal bonus once again
+        dateAwareRepo.completeStage("U01", "U01_S4")
+        val nextDaySecond = dateAwareRepo.completeStage("U02", "U02_S1")
+        assertTrue(nextDaySecond.dailyGoalReachedNow)
+        assertEquals(30, nextDaySecond.dailyGoalBonusCoins)
+        assertEquals(170, dateAwareRepo.observeJourneyOverview().first().goldCoins)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun voiceFeedbackSpeaksVariedPhrasesRespectsMuteAndStopsOnDictationPlay() = runBlocking {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val fakeAudio = FakeAudioController()
+            val viewModel = SpellingViewModel(repository = repository, audioController = fakeAudio)
+
+            viewModel.startStagePractice("U01", "U01_S1")
+            withTimeout(5000) { viewModel.practiceSession.first { it != null } }
+
+            // Correct answer triggers spoken praise + celebration event
+            viewModel.revealCurrentAnswer()
+            viewModel.submitSelfAssessment(SelfAssessmentStatus.MASTERED)
+            assertEquals(1, fakeAudio.spokenFeedbacks.size)
+            assertNotNull(viewModel.practiceSession.value?.celebrationEvent)
+            assertEquals(
+                com.example.viewmodel.FeedbackBannerTone.PRAISE,
+                viewModel.practiceSession.value?.lastFeedbackTone
+            )
+
+            // Playing normal dictation immediately stops any ongoing feedback speech (overlap protection)
+            val stopsBeforePlay = fakeAudio.stopFeedbackCount
+            viewModel.playCurrentItemAudio(slowMode = false)
+            assertTrue(fakeAudio.stopFeedbackCount > stopsBeforePlay)
+
+            // Mistake answer speaks warm encouraging Arabic phrase without celebration overlay increment
+            val eventIdBeforeMistake = viewModel.practiceSession.value?.celebrationEvent?.id
+            viewModel.revealCurrentAnswer()
+            viewModel.submitSelfAssessment(SelfAssessmentStatus.MISTAKE)
+            assertEquals(2, fakeAudio.spokenFeedbacks.size)
+            assertEquals(eventIdBeforeMistake, viewModel.practiceSession.value?.celebrationEvent?.id)
+            assertEquals(
+                com.example.viewmodel.FeedbackBannerTone.ENCOURAGE,
+                viewModel.practiceSession.value?.lastFeedbackTone
+            )
+
+            // Mute celebration audio -> next correct answer still shows banner & celebration, does NOT speak feedback
+            viewModel.toggleCelebrationAudio()
+            withTimeout(5000) {
+                viewModel.journeyState.first { !it.celebrationAudioEnabled }
+            }
+            val spokenBeforeMuted = fakeAudio.spokenFeedbacks.size
+            viewModel.revealCurrentAnswer()
+            viewModel.submitSelfAssessment(SelfAssessmentStatus.MASTERED)
+            assertEquals(spokenBeforeMuted, fakeAudio.spokenFeedbacks.size)
+            assertTrue(!viewModel.practiceSession.value?.lastFeedbackMessage.isNullOrBlank())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun roomMigrationFromV5ToV6PreservesAllProgressAndAddsDailyGoalGoldCoinsFields() {
+        runBlocking {
+            val dbName = "test_migration_v5_to_v6_db"
+            context.deleteDatabase(dbName)
+            val dbFile = context.getDatabasePath(dbName)
+            dbFile.parentFile?.mkdirs()
+
+            // Create a real SQLite v5 database matching schema before Instruction 13
+            val rawDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `journey_meta` (
+                    `id` INTEGER NOT NULL,
+                    `schemaVersion` INTEGER NOT NULL,
+                    `lastUnitId` TEXT NOT NULL,
+                    `lastStageId` TEXT NOT NULL,
+                    `totalStars` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `completed_stages` (
+                    `stageId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `completedAt` INTEGER NOT NULL,
+                    `starsAwarded` INTEGER NOT NULL,
+                    PRIMARY KEY(`stageId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `practiced_items` (
+                    `itemId` TEXT NOT NULL,
+                    `itemType` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `stageId` TEXT NOT NULL,
+                    `practicedCount` INTEGER NOT NULL,
+                    `lastPracticedAt` INTEGER NOT NULL,
+                    `assessmentStatus` TEXT NOT NULL DEFAULT 'MASTERED',
+                    `lastPracticeMode` TEXT NOT NULL DEFAULT 'NOTEBOOK',
+                    PRIMARY KEY(`itemId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `review_items` (
+                    `itemId` TEXT NOT NULL,
+                    `itemType` TEXT NOT NULL,
+                    `addedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`itemId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `achievements` (
+                    `achievementId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `unlockedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`achievementId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `custom_units` (
+                    `unitId` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`unitId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `custom_words` (
+                    `wordId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `word` TEXT NOT NULL,
+                    `displayWord` TEXT NOT NULL,
+                    `ruleHint` TEXT,
+                    `highlightPart` TEXT,
+                    `customAudioPath` TEXT,
+                    `sortOrder` INTEGER NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`wordId`)
+                )
+                """.trimIndent()
+            )
+
+            rawDb.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_custom_words_unitId` ON `custom_words` (`unitId`)"
+            )
+
+            // Seed real child progress from Room v5 (schemaVersion = 4)
+            rawDb.execSQL(
+                "INSERT INTO journey_meta (id, schemaVersion, lastUnitId, lastStageId, totalStars, updatedAt) VALUES (1, 4, 'U03', 'U03_S2', 9, 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO completed_stages (stageId, unitId, completedAt, starsAwarded) VALUES ('U01_S1', 'U01', 1700000000000, 1)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO practiced_items (itemId, itemType, unitId, stageId, practicedCount, lastPracticedAt, assessmentStatus, lastPracticeMode) VALUES ('W001', 'WORD', 'U01', 'U01_S1', 2, 1700000000000, 'MASTERED', 'KEYBOARD')"
+            )
+            rawDb.execSQL(
+                "INSERT INTO review_items (itemId, itemType, addedAt) VALUES ('W003', 'WORD', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO achievements (achievementId, unitId, title, description, unlockedAt) VALUES ('ACH_U01', 'U01', 'وسام بطل الهمزة', 'أكملت الوحدة الأولى بنجاح', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO custom_units (unitId, title, createdAt) VALUES ('CU_1', 'إملاء الأسبوع', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO custom_words (wordId, unitId, word, displayWord, ruleHint, highlightPart, customAudioPath, sortOrder, createdAt) VALUES ('CW_1', 'CU_1', 'شمس', 'شَمْس', NULL, NULL, NULL, 0, 1700000000000)"
+            )
+            rawDb.version = 5
+            rawDb.close()
+
+            // Open with Room v6 + full non-destructive migration chain
+            val migratedDb = Room.databaseBuilder(context, SpellingDatabase::class.java, dbName)
+                .allowMainThreadQueries()
+                .addMigrations(
+                    SpellingDatabase.MIGRATION_1_2,
+                    SpellingDatabase.MIGRATION_2_3,
+                    SpellingDatabase.MIGRATION_3_4,
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6
+                )
+                .build()
+
+            val meta = migratedDb.progressDao().getJourneyMeta()
+            assertNotNull(meta)
+            assertEquals(5, meta?.schemaVersion)
+            assertEquals(JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION, meta?.schemaVersion)
+            assertEquals(9, meta?.totalStars)
+            assertEquals("U03", meta?.lastUnitId)
+            assertEquals("U03_S2", meta?.lastStageId)
+            assertEquals(0, meta?.goldCoins)
+            assertEquals(0, meta?.dailyLessonsCompleted)
+            assertEquals(2, meta?.dailyGoalTarget)
+            assertFalse(meta?.dailyGoalBonusClaimed ?: true)
+            assertTrue(meta?.celebrationAudioEnabled ?: false)
+
+            assertEquals(1, migratedDb.progressDao().observeCompletedStages().first().size)
+            val practiced = migratedDb.progressDao().observePracticedItems().first()
+            assertEquals(1, practiced.size)
+            assertEquals("KEYBOARD", practiced.first().lastPracticeMode)
+            assertEquals(1, migratedDb.progressDao().observeReviewItems().first().size)
+            assertEquals(1, migratedDb.progressDao().observeAchievements().first().size)
+            assertEquals(1, migratedDb.progressDao().getCustomUnitsSnapshot().size)
+
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
     @Suppress("unused")
     private class FakeAudioController : DictationAudioController {
         private val _state = MutableStateFlow<AudioPlaybackState>(AudioPlaybackState.Idle)
         override val playbackState: StateFlow<AudioPlaybackState> = _state
         var lastPlayedPath: String? = null
+        val spokenFeedbacks = mutableListOf<String>()
+        var stopFeedbackCount: Int = 0
+
         override fun play(itemId: String, audioAssetPath: String, spokenText: String, slowMode: Boolean) {
+            stopFeedbackCount += 1
             lastPlayedPath = audioAssetPath
             _state.value = AudioPlaybackState.Playing(itemId, slowMode, false)
         }
+
+        override fun speakFeedback(phrase: String, speechRate: Float) {
+            spokenFeedbacks.add(phrase)
+        }
+
+        override fun stopFeedback() {
+            stopFeedbackCount += 1
+        }
+
         override fun stop() {
+            stopFeedbackCount += 1
             _state.value = AudioPlaybackState.Idle
         }
+
         override fun release() {
             _state.value = AudioPlaybackState.Idle
         }

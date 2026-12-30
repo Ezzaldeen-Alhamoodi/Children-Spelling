@@ -45,6 +45,12 @@ enum class StageStatus {
     COMPLETED
 }
 
+enum class SchoolTier {
+    ELEMENTARY,
+    PREPARATORY,
+    SECONDARY
+}
+
 @JsonClass(generateAdapter = true)
 data class LevelInfo(
     val id: String,
@@ -57,6 +63,36 @@ data class LevelInfo(
     val sentencesFile: String,
     val schemaVersion: Int = 1
 )
+
+@JsonClass(generateAdapter = true)
+data class SubjectInfo(
+    val id: String,
+    val order: Int,
+    val title: String,
+    val subtitle: String,
+    val accentKey: String = "indigo",
+    val iconKey: String = "math",
+    val contentFile: String,
+    val schemaVersion: Int = 1
+)
+
+@JsonClass(generateAdapter = true)
+data class SubjectTierInfo(
+    val id: String,
+    val order: Int,
+    val tierKey: String,
+    val title: String,
+    val subtitle: String,
+    val accentKey: String = "teal"
+) {
+    val schoolTier: SchoolTier
+        get() = when (tierKey) {
+            "ELEMENTARY" -> SchoolTier.ELEMENTARY
+            "PREPARATORY" -> SchoolTier.PREPARATORY
+            "SECONDARY" -> SchoolTier.SECONDARY
+            else -> SchoolTier.ELEMENTARY
+        }
+}
 
 @JsonClass(generateAdapter = true)
 data class StageInfo(
@@ -94,8 +130,14 @@ data class UnitInfo(
     val achievementTitle: String,
     val achievementDescription: String,
     val stages: List<StageInfo>,
+    val subjectId: String? = null,
+    val tierId: String? = null,
+    val tierOrder: Int = 1,
     val schemaVersion: Int = 1
-)
+) {
+    val isSubjectUnit: Boolean
+        get() = !subjectId.isNullOrBlank()
+}
 
 @JsonClass(generateAdapter = true)
 data class WordItem(
@@ -132,6 +174,24 @@ data class SentenceItem(
     val schemaVersion: Int = 1
 )
 
+@JsonClass(generateAdapter = true)
+data class SubjectContentFile(
+    val subjectId: String,
+    val tiers: List<SubjectTierInfo>,
+    val units: List<UnitInfo>,
+    val words: List<WordItem>,
+    val sentences: List<SentenceItem>,
+    val schemaVersion: Int = 1
+)
+
+data class SubjectData(
+    val subject: SubjectInfo,
+    val tiers: List<SubjectTierInfo>,
+    val units: List<UnitInfo>,
+    val words: List<WordItem>,
+    val sentences: List<SentenceItem>
+)
+
 data class PracticeItem(
     val id: String,
     val type: PracticeItemType,
@@ -154,8 +214,27 @@ data class CurriculumData(
     val levels: List<LevelInfo> = emptyList(),
     val units: List<UnitInfo>,
     val words: List<WordItem>,
-    val sentences: List<SentenceItem>
-)
+    val sentences: List<SentenceItem>,
+    val subjects: List<SubjectData> = emptyList()
+) {
+    val subjectUnits: List<UnitInfo>
+        get() = subjects.flatMap { it.units }
+
+    val subjectWords: List<WordItem>
+        get() = subjects.flatMap { it.words }
+
+    val subjectSentences: List<SentenceItem>
+        get() = subjects.flatMap { it.sentences }
+
+    val allUnits: List<UnitInfo>
+        get() = units + subjectUnits
+
+    val allWords: List<WordItem>
+        get() = words + subjectWords
+
+    val allSentences: List<SentenceItem>
+        get() = sentences + subjectSentences
+}
 
 object ArabicNumberFormatter {
     private val arabicDigits = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')

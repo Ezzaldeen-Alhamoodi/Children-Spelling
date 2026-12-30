@@ -66,8 +66,8 @@ object SkillMasteryCalculator {
         val practicedById = practicedItems.associateBy { it.itemId }
 
         val allItemsWithSkills: List<Pair<String, List<String>>> = buildList {
-            curriculum.words.forEach { add(it.id to it.spellingSkills) }
-            curriculum.sentences.forEach { add(it.id to it.spellingSkills) }
+            curriculum.allWords.forEach { add(it.id to it.spellingSkills) }
+            curriculum.allSentences.forEach { add(it.id to it.spellingSkills) }
         }
 
         return skillBuckets.map { bucket ->

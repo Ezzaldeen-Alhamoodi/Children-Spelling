@@ -180,6 +180,264 @@ class ArabicDictationComparatorTest {
     }
 
     @Test
+    fun mathematicsSubjectTermsAreStrictlyCaughtAndCorrectlyMatched() {
+        val mathMismatchPairs = listOf(
+            "معادلة" to "معادله",
+            "مئة" to "مئه",
+            "مئة" to "مائة",
+            "زاوية" to "زاويه",
+            "إحداثيات" to "احداثيات",
+            "متوازي" to "متوازى",
+            "دائرة" to "دايرة",
+            "آلاف" to "الاف",
+            "ثلاثمئة" to "ثلاثمائة",
+            "خمسمئة" to "خمسمائة",
+            "مصفوفة" to "مصفوفه",
+            "تربيعية" to "تربيعيه",
+            "تكعيبية" to "تكعيبيه",
+            "محيط" to "محيت",
+            "جذر" to "جزر",
+            "مساحة" to "مساحه",
+            "قسمة" to "قسمه",
+            "نسبة" to "نسبه"
+        )
+
+        for ((expected, typed) in mathMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Math mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validMathMatches = listOf(
+            "معادلة" to "مُعَادَلَة",
+            "مئة" to "مِئَة",
+            "ثلاثمئة" to "ثَلَاثُمِئَة",
+            "خمسمئة" to "خَمْسُمِئَة",
+            "زاوية" to "زَاوِيَة",
+            "إحداثيات" to "إِحْدَاثِيَّات",
+            "متوازي" to "مُتَوَازِي",
+            "دائرة" to "دَائِرَة",
+            "آلاف" to "آلَاف",
+            "تربيعية" to "تَرْبِيعِيَّة",
+            "تفاضل" to "تَفَاضُل",
+            "احتمال" to "احْتِمَال"
+        )
+        for ((plain, vocalized) in validMathMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
+    fun arabicLanguageSubjectTermsAreStrictlyCaughtAndCorrectlyMatched() {
+        val arabicSubjectMismatchPairs = listOf(
+            "مبتدأ" to "مبتدا",
+            "مثنى" to "مثني",
+            "إعراب" to "اعراب",
+            "إعراب" to "أعراب",
+            "تشبيه" to "تشبية",
+            "استعارة" to "استعاره",
+            "بلاغة" to "بلاغه",
+            "فصاحة" to "فصاحه",
+            "كناية" to "كنايه",
+            "فاصلة" to "فاصله",
+            "جملة" to "جمله",
+            "اسمية" to "إسمية",
+            "فعلية" to "فعليه",
+            "مبالغة" to "مبالغه",
+            "مشتقات" to "مشتقاة",
+            "نقطة" to "نكتة",
+            "طباق" to "تباق",
+            "تفضيل" to "تفظيل"
+        )
+
+        for ((expected, typed) in arabicSubjectMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Arabic-subject mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validArabicSubjectMatches = listOf(
+            "مبتدأ" to "مُبْتَدَأ",
+            "مثنى" to "مُثَنَّى",
+            "إعراب" to "إِعْرَاب",
+            "تشبيه" to "تَشْبِيه",
+            "استعارة" to "اسْتِعَارَة",
+            "بلاغة" to "بَلَاغَة",
+            "فصاحة" to "فَصَاحَة",
+            "مشتقات" to "مُشْتَقَّات",
+            "تفضيل" to "تَفْضِيل",
+            "طباق" to "طِبَاق",
+            "استفهام" to "اسْتِفْهَام",
+            "تعجب" to "تَعَجُّب"
+        )
+        for ((plain, vocalized) in validArabicSubjectMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
+    fun scienceSubjectTermsAreStrictlyCaughtAndCorrectlyMatched() {
+        val scienceMismatchPairs = listOf(
+            "بيئة" to "بيئه",
+            "بيئة" to "بيءة",
+            "كهرباء" to "كهربا",
+            "جزيئات" to "جزيءات",
+            "إشعاع" to "اشعاع",
+            "تأكسد" to "تاكسد",
+            "نواة" to "نواه",
+            "رئتان" to "رءتان",
+            "غذاء" to "غذا",
+            "ضوء" to "ضو",
+            "أعضاء" to "اعضاء",
+            "أوردة" to "اوردة",
+            "شرايين" to "شراين",
+            "مناعة" to "مناعه",
+            "خلية" to "خليه",
+            "كيميائية" to "كيمياية",
+            "أكسجين" to "اكسجين",
+            "مجرة" to "مجره",
+            "سائل" to "سايل",
+            "ذرة" to "زرة"
+        )
+
+        for ((expected, typed) in scienceMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Science mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validScienceMatches = listOf(
+            "بيئة" to "بِيئَة",
+            "كهرباء" to "كَهْرَبَاء",
+            "جزيئات" to "جُزَيْئَات",
+            "إشعاع" to "إِشْعَاع",
+            "تأكسد" to "تَأَكْسُد",
+            "نواة" to "نَوَاة",
+            "رئتان" to "رِئَتَان",
+            "شرايين" to "شَرَايِين",
+            "كيميائية" to "كِيمْيَائِيَّة",
+            "أكسجين" to "أُكْسِجِين",
+            "مغناطيس" to "مِغْنَاطِيس",
+            "انعكاس" to "انْعِكَاس"
+        )
+        for ((plain, vocalized) in validScienceMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
+    fun islamicEducationSubjectTermsAreStrictlyCaughtAndCorrectlyMatched() {
+        val islamicMismatchPairs = listOf(
+            "وضوء" to "وضو",
+            "صلاة" to "صلاه",
+            "مؤاخاة" to "مواخاة",
+            "ملائكة" to "ملاءكة",
+            "إخفاء" to "اخفاء",
+            "إخفاء" to "إخفا",
+            "تقوى" to "تقوي",
+            "فتوى" to "فتوي",
+            "آيات" to "ايات",
+            "زكاة" to "زكاه",
+            "طهارة" to "طهاره",
+            "دعاء" to "دعا",
+            "إقامة" to "اقامة",
+            "أنصار" to "انصار",
+            "إدغام" to "ادغام",
+            "إظهار" to "اظهار",
+            "سورة" to "سوره",
+            "إخلاص" to "اخلاص",
+            "إحسان" to "احسان",
+            "عقيدة" to "عقيده",
+            "شريعة" to "شريعه"
+        )
+
+        for ((expected, typed) in islamicMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Islamic Education mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validIslamicMatches = listOf(
+            "وضوء" to "وُضُوء",
+            "صلاة" to "صَلَاة",
+            "مؤاخاة" to "مُؤَاخَاة",
+            "ملائكة" to "مَلَائِكَة",
+            "إخفاء" to "إِخْفَاء",
+            "تقوى" to "تَقْوَى",
+            "فتوى" to "فَتْوَى",
+            "آيات" to "آيَات",
+            "إدغام" to "إِدْغَام",
+            "إظهار" to "إِظْهَار",
+            "إخلاص" to "إِخْلَاص",
+            "اجتهاد" to "اجْتِهَاد"
+        )
+        for ((plain, vocalized) in validIslamicMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
+    fun socialStudiesSubjectTermsAreStrictlyCaughtAndCorrectlyMatched() {
+        val socialMismatchPairs = listOf(
+            "خريطة" to "خريطه",
+            "شتاء" to "شتا",
+            "أودية" to "اودية",
+            "استوائي" to "استواءي",
+            "آثار" to "اثار",
+            "قبائل" to "قباءل",
+            "إقليمية" to "اقليمية",
+            "هيئات" to "هيءات",
+            "قرية" to "قريه",
+            "مدينة" to "مدينه",
+            "جزيرة" to "جزيره",
+            "قارة" to "قاره",
+            "هضبة" to "هضبه",
+            "أقاليم" to "اقاليم",
+            "حضارة" to "حضاره",
+            "مملكة" to "مملكه",
+            "أثرية" to "اثرية",
+            "معاهدة" to "معاهده",
+            "عولمة" to "عولمه",
+            "سيادة" to "سياده",
+            "اقتصاد" to "إقتصاد"
+        )
+
+        for ((expected, typed) in socialMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Social Studies mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validSocialMatches = listOf(
+            "خريطة" to "خَرِيطَة",
+            "شتاء" to "شِتَاء",
+            "أودية" to "أَوْدِيَة",
+            "استوائي" to "اسْتِوَائِيّ",
+            "آثار" to "آثَار",
+            "قبائل" to "قَبَائِل",
+            "إقليمية" to "إِقْلِيمِيَّة",
+            "هيئات" to "هَيْئَات",
+            "اقتصاد" to "اقْتِصَاد",
+            "استقلال" to "اسْتِقْلَال",
+            "مخطوطات" to "مَخْطُوطَات",
+            "تضاريس" to "تَضَارِيس"
+        )
+        for ((plain, vocalized) in validSocialMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
     fun sentenceComparisonMatchesWordByWordWithPunctuationAndTashkeelTolerance() {
         val exact = ArabicDictationComparator.compareSentence(
             expectedPlainOrDisplay = "قرأ أحمد قصة مفيدة.",

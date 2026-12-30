@@ -57,6 +57,7 @@ import com.example.R
 import com.example.data.model.ArabicNumberFormatter
 import com.example.data.repository.AchievementUi
 import com.example.data.repository.JourneyOverviewUi
+import com.example.ui.components.GoldCoinVectorIcon
 import com.example.ui.components.JourneyProgressStrip
 import com.example.ui.components.unitAccentFor
 import com.example.ui.theme.CoralTertiary
@@ -148,7 +149,7 @@ fun ProgressScreen(
                 }
             }
 
-            // 6 Key Stats in 3 paired rows
+            // Key Stats including Stars & Gold Coins
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -165,6 +166,47 @@ fun ProgressScreen(
                                 .weight(1f)
                                 .testTag("progress_stat_stars")
                         )
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("progress_stat_gold_coins"),
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, StarGold.copy(alpha = 0.45f)),
+                            tonalElevation = 1.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(StarGoldSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    GoldCoinVectorIcon(modifier = Modifier.size(26.dp))
+                                }
+                                Text(
+                                    text = ArabicNumberFormatter.format(overview.goldCoins),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.progress_stat_gold_coins),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         StatTile(
                             title = stringResource(R.string.progress_stat_units),
                             value = "${ArabicNumberFormatter.format(overview.completedUnitsCount)} / ${ArabicNumberFormatter.format(overview.totalUnitsCount)}",
@@ -175,12 +217,6 @@ fun ProgressScreen(
                                 .weight(1f)
                                 .testTag("progress_stat_units")
                         )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
                         StatTile(
                             title = stringResource(R.string.progress_stat_stages),
                             value = "${ArabicNumberFormatter.format(overview.completedStagesCount)} / ${ArabicNumberFormatter.format(overview.totalStagesCount)}",
@@ -190,16 +226,6 @@ fun ProgressScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("progress_stat_stages")
-                        )
-                        StatTile(
-                            title = stringResource(R.string.progress_stat_review),
-                            value = ArabicNumberFormatter.format(overview.reviewEntries.size),
-                            icon = Icons.Rounded.Bookmark,
-                            accent = CoralTertiary,
-                            container = CoralTertiaryContainer,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("progress_stat_review")
                         )
                     }
 
@@ -228,6 +254,17 @@ fun ProgressScreen(
                                 .testTag("progress_stat_sentences")
                         )
                     }
+
+                    StatTile(
+                        title = stringResource(R.string.progress_stat_review),
+                        value = ArabicNumberFormatter.format(overview.reviewEntries.size),
+                        icon = Icons.Rounded.Bookmark,
+                        accent = CoralTertiary,
+                        container = CoralTertiaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("progress_stat_review")
+                    )
                 }
             }
 
@@ -280,6 +317,42 @@ fun ProgressScreen(
                 }
             }
 
+            // Per-Subject Breakdown
+            if (overview.subjects.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.progress_subjects_breakdown_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            overview.subjects.forEach { subjectProgress ->
+                                val palette = unitAccentFor(subjectProgress.subject.accentKey)
+                                JourneyProgressStrip(
+                                    label = subjectProgress.subject.title,
+                                    progress = subjectProgress.progressFraction,
+                                    accentColor = palette.accent,
+                                    modifier = Modifier.testTag("progress_subject_strip_${subjectProgress.subject.id}")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Per-Unit Breakdown
             item {
                 Text(
@@ -301,7 +374,7 @@ fun ProgressScreen(
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        overview.units.forEach { unitProgress ->
+                        overview.allUnits.forEach { unitProgress ->
                             val palette = unitAccentFor(unitProgress.unit.accentKey)
                             JourneyProgressStrip(
                                 label = unitProgress.unit.title,

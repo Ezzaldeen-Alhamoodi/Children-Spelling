@@ -27,6 +27,7 @@ class BackupStorageCoordinator(
             schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
             exportedAt = System.currentTimeMillis(),
             totalStars = meta.totalStars,
+            goldCoins = meta.goldCoins,
             lastUnitId = meta.lastUnitId,
             lastStageId = meta.lastStageId,
             completedStages = completedStages.map {
@@ -151,13 +152,16 @@ class BackupStorageCoordinator(
 
         when (mode) {
             BackupRestoreMode.OVERWRITE -> {
+                val existingMeta = progressDao.getJourneyMeta()
                 val restoredMeta = JourneyMetaEntity(
                     id = 1,
                     schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
                     lastUnitId = payload.lastUnitId.ifBlank { "U01" },
                     lastStageId = payload.lastStageId.ifBlank { "U01_S1" },
                     totalStars = maxOf(payload.totalStars, incomingStages.sumOf { it.starsAwarded }),
-                    updatedAt = System.currentTimeMillis()
+                    updatedAt = System.currentTimeMillis(),
+                    goldCoins = maxOf(0, payload.goldCoins),
+                    celebrationAudioEnabled = existingMeta?.celebrationAudioEnabled ?: true
                 )
                 progressDao.replaceAllFromBackup(
                     meta = restoredMeta,
@@ -218,6 +222,7 @@ class BackupStorageCoordinator(
                     currentMeta.copy(
                         schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
                         totalStars = mergedStars,
+                        goldCoins = maxOf(currentMeta.goldCoins, payload.goldCoins),
                         updatedAt = System.currentTimeMillis()
                     )
                 )
