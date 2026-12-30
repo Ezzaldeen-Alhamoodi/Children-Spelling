@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,17 +23,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,10 +51,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
 import com.example.data.model.UnitStatus
+import com.example.data.repository.CustomUnitUi
 import com.example.data.repository.JourneyOverviewUi
 import com.example.data.repository.UnitProgressUi
 import com.example.ui.components.BundledIllustration
@@ -60,13 +67,18 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.unitAccentFor
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.MeadowSuccessContainer
+import com.example.ui.theme.SkyIndigo
+import com.example.ui.theme.SkyIndigoContainer
 
 @Composable
 fun HomeScreen(
     overview: JourneyOverviewUi,
     onStartOrContinueJourney: (unitId: String, stageId: String) -> Unit,
     onOpenUnit: (unitId: String) -> Unit,
+    onStartCustomUnit: (unitId: String) -> Unit,
     onViewAllUnits: () -> Unit,
+    onOpenParentMode: () -> Unit,
+    onOpenAboutApp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -76,18 +88,22 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp),
+                .widthIn(max = 720.dp)
+                .testTag("home_list"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Top Identity Bar: App Name + Star Counter
+            // Top Identity Bar: App Name + Star Counter + Info + Parent Mode
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineLarge,
@@ -99,10 +115,37 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    StarCounterBadge(
-                        starsCount = overview.totalStars,
-                        modifier = Modifier.testTag("home_stars_badge")
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        StarCounterBadge(
+                            starsCount = overview.totalStars,
+                            modifier = Modifier.testTag("home_stars_badge")
+                        )
+                        IconButton(
+                            onClick = onOpenAboutApp,
+                            modifier = Modifier.testTag("open_about_app_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = stringResource(R.string.cd_about_app_icon),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenParentMode,
+                            modifier = Modifier.testTag("open_parent_mode_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AdminPanelSettings,
+                                contentDescription = stringResource(R.string.cd_parent_mode_icon),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -239,7 +282,119 @@ fun HomeScreen(
                 )
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            // Custom Weekly School Units (when created in Parent Mode)
+            if (overview.customUnits.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.custom_units_section_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                items(overview.customUnits, key = { it.unitId }) { customUnit ->
+                    HomeCustomUnitMiniCard(
+                        customUnit = customUnit,
+                        onClick = { onStartCustomUnit(customUnit.unitId) }
+                    )
+                }
+            }
+
+            // Subtle Tappable Developer Credit Footer
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenAboutApp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("home_developer_footer"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.home_developer_footer),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCustomUnitMiniCard(
+    customUnit: CustomUnitUi,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.2.dp, SkyIndigo.copy(alpha = 0.4f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .testTag("home_custom_unit_card_${customUnit.unitId}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SkyIndigoContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.School,
+                    contentDescription = null,
+                    tint = SkyIndigo,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = customUnit.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(
+                        R.string.custom_unit_words_count_format,
+                        ArabicNumberFormatter.format(customUnit.words.size)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            StatusPill(
+                text = stringResource(R.string.custom_unit_badge),
+                containerColor = SkyIndigoContainer,
+                contentColor = SkyIndigo
+            )
         }
     }
 }
@@ -364,7 +519,7 @@ private fun CurrentUnitSpotlightCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MenuBook,
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(28.dp)

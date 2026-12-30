@@ -36,7 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,7 +55,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
+import com.example.ui.components.AboutAppDialog
+import com.example.ui.components.ParentMathLockDialog
+import com.example.ui.screens.CustomUnitEditorScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.ParentModeScreen
 import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.ProgressScreen
 import com.example.ui.screens.ReviewScreen
@@ -68,8 +74,12 @@ object AppRoutes {
     const val PRACTICE = "practice"
     const val REVIEW = "review"
     const val PROGRESS = "progress"
+    const val PARENT_MODE = "parent_mode"
+    const val CUSTOM_UNIT_EDITOR = "custom_unit_editor?unitId={unitId}"
 
     fun unitDetail(unitId: String): String = "unit/$unitId"
+    fun customUnitEditor(unitId: String? = null): String =
+        if (unitId.isNullOrBlank()) "custom_unit_editor" else "custom_unit_editor?unitId=$unitId"
 }
 
 private data class TopLevelDestination(
@@ -120,15 +130,37 @@ fun SpellingApp(
     val overview by viewModel.journeyState.collectAsStateWithLifecycle()
     val practiceSession by viewModel.practiceSession.collectAsStateWithLifecycle()
     val audioState by viewModel.audioState.collectAsStateWithLifecycle()
+    val recordingState by viewModel.recordingState.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var showParentLockDialog by remember { mutableStateOf(false) }
+    var showAboutAppDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(statusBanner) {
         statusBanner?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearStatusBanner()
         }
+    }
+
+    if (showParentLockDialog) {
+        ParentMathLockDialog(
+            onDismiss = { showParentLockDialog = false },
+            onUnlocked = {
+                showParentLockDialog = false
+                viewModel.stopAudio()
+                navController.navigate(AppRoutes.PARENT_MODE) {
+                    launchSingleTop = true
+                }
+            }
+        )
+    }
+
+    if (showAboutAppDialog) {
+        AboutAppDialog(
+            onDismiss = { showAboutAppDialog = false }
+        )
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -237,8 +269,18 @@ fun SpellingApp(
                             onOpenUnit = { unitId ->
                                 navController.navigate(AppRoutes.unitDetail(unitId))
                             },
+                            onStartCustomUnit = { unitId ->
+                                viewModel.startCustomUnitPractice(unitId)
+                                navController.navigate(AppRoutes.PRACTICE)
+                            },
                             onViewAllUnits = {
                                 navigateTopLevel(AppRoutes.UNITS)
+                            },
+                            onOpenParentMode = {
+                                showParentLockDialog = true
+                            },
+                            onOpenAboutApp = {
+                                showAboutAppDialog = true
                             }
                         )
                     }
@@ -246,8 +288,13 @@ fun SpellingApp(
                     composable(AppRoutes.UNITS) {
                         UnitsScreen(
                             units = overview.units,
+                            customUnits = overview.customUnits,
                             onOpenUnit = { unitId ->
                                 navController.navigate(AppRoutes.unitDetail(unitId))
+                            },
+                            onStartCustomUnit = { unitId ->
+                                viewModel.startCustomUnitPractice(unitId)
+                                navController.navigate(AppRoutes.PRACTICE)
                             }
                         )
                     }
@@ -277,17 +324,29 @@ fun SpellingApp(
                             PracticeScreen(
                                 session = session,
                                 audioState = audioState,
-                                reviewItemIds = overview.reviewItemIds,
                                 onBack = {
                                     viewModel.closePracticeSession()
                                     navController.popBackStack()
                                 },
-                                onPlayAudio = { viewModel.playCurrentItemAudio() },
-                                onToggleSlowMode = { viewModel.toggleSlowAudioMode() },
+                                onPlayNormalAudio = { viewModel.playCurrentItemAudio(slowMode = false) },
+                                onPlaySlowAudio = { viewModel.playCurrentItemAudio(slowMode = true) },
+                                onRetryAudio = { viewModel.retryCurrentItemAudio() },
                                 onRevealAnswer = { viewModel.revealCurrentAnswer() },
-                                onToggleReview = { viewModel.toggleCurrentItemForReview() },
+                                onToggleTashkeel = { viewModel.toggleTashkeel() },
+                                onSubmitSelfAssessment = { status ->
+                                    viewModel.submitSelfAssessment(status)
+                                },
+                                onSwitchPracticeMode = { mode ->
+                                    viewModel.switchPracticeMode(mode)
+                                },
+                                onKeyboardInputChanged = { text ->
+                                    viewModel.onKeyboardInputChanged(text)
+                                },
+                                onCheckKeyboardAnswer = { viewModel.checkKeyboardAnswer() },
+                                onRetryKeyboardItem = { viewModel.retryKeyboardCurrentItem() },
+                                onContinueAfterKeyboardMatch = { viewModel.continueAfterKeyboardMatch() },
+                                onAddMistakeAndContinueFromKeyboard = { viewModel.addMistakeAndContinueFromKeyboard() },
                                 onPrevious = { viewModel.goToPreviousItem() },
-                                onNextOrFinish = { viewModel.goToNextOrFinish() },
                                 onGoToNextStage = { nextUnitId, nextStageId ->
                                     viewModel.startStagePractice(nextUnitId, nextStageId)
                                 }
@@ -303,7 +362,7 @@ fun SpellingApp(
                                 ) {
                                     CircularProgressIndicator()
                                     Text(
-                                        text = "جارٍ تجهيز التدريب…",
+                                        text = ArabicLabels.LOADING_PRACTICE,
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     OutlinedButton(onClick = { navController.popBackStack() }) {
@@ -336,7 +395,83 @@ fun SpellingApp(
                     composable(AppRoutes.PROGRESS) {
                         ProgressScreen(
                             overview = overview,
+                            onOpenParentMode = { showParentLockDialog = true },
+                            onOpenAboutApp = { showAboutAppDialog = true },
                             onResetProgress = { viewModel.resetAllProgress() }
+                        )
+                    }
+
+                    composable(AppRoutes.PARENT_MODE) {
+                        ParentModeScreen(
+                            overview = overview,
+                            onBack = { navController.popBackStack() },
+                            onPracticeWeakSkills = {
+                                viewModel.startWeakSkillsPractice()
+                                navController.navigate(AppRoutes.PRACTICE)
+                            },
+                            onPracticeSingleSkill = { skillKey ->
+                                viewModel.startSkillPractice(skillKey)
+                                navController.navigate(AppRoutes.PRACTICE)
+                            },
+                            onCreateCustomUnit = {
+                                navController.navigate(AppRoutes.customUnitEditor(null))
+                            },
+                            onEditCustomUnit = { unitId ->
+                                navController.navigate(AppRoutes.customUnitEditor(unitId))
+                            },
+                            onPracticeCustomUnit = { unitId ->
+                                viewModel.startCustomUnitPractice(unitId)
+                                navController.navigate(AppRoutes.PRACTICE)
+                            },
+                            onDeleteCustomUnit = { unitId ->
+                                viewModel.deleteCustomUnit(unitId)
+                            },
+                            onRequestBackupJson = { onEncoded ->
+                                viewModel.exportBackupJson(onEncoded)
+                            },
+                            onValidateBackupJson = { rawJson ->
+                                viewModel.validateBackupJson(rawJson)
+                            },
+                            onConfirmRestore = { valid, mode ->
+                                viewModel.restoreValidatedBackup(valid.payload, mode)
+                            },
+                            onStatusMessage = { msg ->
+                                viewModel.showStatusMessage(msg)
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = AppRoutes.CUSTOM_UNIT_EDITOR,
+                        arguments = listOf(
+                            navArgument("unitId") {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val unitId = backStackEntry.arguments?.getString("unitId")
+                        val existingUnit = unitId?.let { id ->
+                            overview.customUnits.find { it.unitId == id }
+                        }
+                        CustomUnitEditorScreen(
+                            existingUnit = existingUnit,
+                            recordingState = recordingState,
+                            onBack = { navController.popBackStack() },
+                            onStartRecording = { wordId -> viewModel.startVoiceRecording(wordId) },
+                            onStopRecording = { viewModel.stopVoiceRecording() },
+                            onCancelRecording = { viewModel.cancelVoiceRecording() },
+                            onDeleteAudioFile = { path -> viewModel.deleteVoiceFile(path) },
+                            onPreviewAudio = { wordId, audioPath, spokenText ->
+                                viewModel.playCustomAudioPreview(wordId, audioPath, spokenText)
+                            },
+                            onSaveUnit = { existingId, title, drafts ->
+                                viewModel.saveCustomUnit(existingId, title, drafts) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onStatusMessage = { msg -> viewModel.showStatusMessage(msg) }
                         )
                     }
                 }

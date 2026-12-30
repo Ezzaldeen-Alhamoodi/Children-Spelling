@@ -13,20 +13,32 @@ interface ProgressDao {
     @Query("SELECT * FROM completed_stages")
     fun observeCompletedStages(): Flow<List<CompletedStageEntity>>
 
+    @Query("SELECT * FROM completed_stages")
+    suspend fun getCompletedStagesSnapshot(): List<CompletedStageEntity>
+
     @Query("SELECT * FROM completed_stages WHERE stageId = :stageId LIMIT 1")
     suspend fun getCompletedStage(stageId: String): CompletedStageEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCompletedStage(stage: CompletedStageEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCompletedStages(stages: List<CompletedStageEntity>)
+
     @Query("SELECT * FROM practiced_items")
     fun observePracticedItems(): Flow<List<PracticedItemEntity>>
+
+    @Query("SELECT * FROM practiced_items")
+    suspend fun getPracticedItemsSnapshot(): List<PracticedItemEntity>
 
     @Query("SELECT * FROM practiced_items WHERE itemId = :itemId LIMIT 1")
     suspend fun getPracticedItem(itemId: String): PracticedItemEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPracticedItem(item: PracticedItemEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPracticedItems(items: List<PracticedItemEntity>)
 
     @Query("SELECT * FROM review_items ORDER BY addedAt DESC")
     fun observeReviewItems(): Flow<List<ReviewItemEntity>>
@@ -36,6 +48,9 @@ interface ProgressDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReviewItem(item: ReviewItemEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReviewItems(items: List<ReviewItemEntity>)
 
     @Query("DELETE FROM review_items WHERE itemId = :itemId")
     suspend fun deleteReviewItem(itemId: String)
@@ -52,11 +67,73 @@ interface ProgressDao {
     @Query("SELECT * FROM achievements ORDER BY unlockedAt ASC")
     fun observeAchievements(): Flow<List<AchievementEntity>>
 
+    @Query("SELECT * FROM achievements ORDER BY unlockedAt ASC")
+    suspend fun getAchievementsSnapshot(): List<AchievementEntity>
+
     @Query("SELECT * FROM achievements WHERE achievementId = :achievementId LIMIT 1")
     suspend fun getAchievement(achievementId: String): AchievementEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAchievement(achievement: AchievementEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAchievements(achievements: List<AchievementEntity>)
+
+    // Custom School Units & Words
+    @Query("SELECT * FROM custom_units ORDER BY createdAt DESC")
+    fun observeCustomUnits(): Flow<List<CustomUnitEntity>>
+
+    @Query("SELECT * FROM custom_units ORDER BY createdAt DESC")
+    suspend fun getCustomUnitsSnapshot(): List<CustomUnitEntity>
+
+    @Query("SELECT * FROM custom_units WHERE unitId = :unitId LIMIT 1")
+    suspend fun getCustomUnit(unitId: String): CustomUnitEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomUnit(unit: CustomUnitEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomUnits(units: List<CustomUnitEntity>)
+
+    @Query("DELETE FROM custom_units WHERE unitId = :unitId")
+    suspend fun deleteCustomUnit(unitId: String)
+
+    @Query("SELECT * FROM custom_words ORDER BY sortOrder ASC, createdAt ASC")
+    fun observeAllCustomWords(): Flow<List<CustomWordEntity>>
+
+    @Query("SELECT * FROM custom_words ORDER BY sortOrder ASC, createdAt ASC")
+    suspend fun getAllCustomWordsSnapshot(): List<CustomWordEntity>
+
+    @Query("SELECT * FROM custom_words WHERE unitId = :unitId ORDER BY sortOrder ASC, createdAt ASC")
+    suspend fun getCustomWordsForUnit(unitId: String): List<CustomWordEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomWords(words: List<CustomWordEntity>)
+
+    @Query("DELETE FROM custom_words WHERE unitId = :unitId")
+    suspend fun deleteCustomWordsForUnit(unitId: String)
+
+    @Query("DELETE FROM review_items WHERE itemId IN (:itemIds)")
+    suspend fun deleteReviewItemsByIds(itemIds: List<String>)
+
+    @Transaction
+    suspend fun saveCustomUnitWithWords(unit: CustomUnitEntity, words: List<CustomWordEntity>) {
+        upsertCustomUnit(unit)
+        deleteCustomWordsForUnit(unit.unitId)
+        if (words.isNotEmpty()) {
+            upsertCustomWords(words)
+        }
+    }
+
+    @Transaction
+    suspend fun deleteCustomUnitCascade(unitId: String) {
+        val wordIds = getCustomWordsForUnit(unitId).map { it.wordId }
+        if (wordIds.isNotEmpty()) {
+            deleteReviewItemsByIds(wordIds)
+        }
+        deleteCustomWordsForUnit(unitId)
+        deleteCustomUnit(unitId)
+    }
 
     @Query("DELETE FROM completed_stages")
     suspend fun clearCompletedStages()
@@ -73,6 +150,12 @@ interface ProgressDao {
     @Query("DELETE FROM achievements")
     suspend fun clearAchievements()
 
+    @Query("DELETE FROM custom_words")
+    suspend fun clearCustomWords()
+
+    @Query("DELETE FROM custom_units")
+    suspend fun clearCustomUnits()
+
     @Transaction
     suspend fun resetAllProgress() {
         clearCompletedStages()
@@ -80,5 +163,32 @@ interface ProgressDao {
         clearReviewItems()
         clearJourneyMeta()
         clearAchievements()
+    }
+
+    @Transaction
+    suspend fun replaceAllFromBackup(
+        meta: JourneyMetaEntity,
+        completedStages: List<CompletedStageEntity>,
+        practicedItems: List<PracticedItemEntity>,
+        reviewItems: List<ReviewItemEntity>,
+        achievements: List<AchievementEntity>,
+        customUnits: List<CustomUnitEntity>,
+        customWords: List<CustomWordEntity>
+    ) {
+        clearCompletedStages()
+        clearPracticedItems()
+        clearReviewItems()
+        clearJourneyMeta()
+        clearAchievements()
+        clearCustomWords()
+        clearCustomUnits()
+
+        upsertJourneyMeta(meta)
+        if (completedStages.isNotEmpty()) upsertCompletedStages(completedStages)
+        if (practicedItems.isNotEmpty()) upsertPracticedItems(practicedItems)
+        if (reviewItems.isNotEmpty()) upsertReviewItems(reviewItems)
+        if (achievements.isNotEmpty()) upsertAchievements(achievements)
+        if (customUnits.isNotEmpty()) upsertCustomUnits(customUnits)
+        if (customWords.isNotEmpty()) upsertCustomWords(customWords)
     }
 }

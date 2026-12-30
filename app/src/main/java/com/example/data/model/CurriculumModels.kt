@@ -14,6 +14,17 @@ enum class PracticeItemType {
     SENTENCE
 }
 
+enum class SelfAssessmentStatus {
+    MASTERED,
+    MISTAKE,
+    NEEDS_REVIEW
+}
+
+enum class PracticeInputMode {
+    NOTEBOOK,
+    KEYBOARD
+}
+
 enum class UnitStatus {
     LOCKED,
     AVAILABLE,
@@ -36,7 +47,8 @@ data class StageInfo(
     val title: String,
     val subtitle: String,
     val description: String,
-    val recycledWordIds: List<String> = emptyList()
+    val recycledWordIds: List<String> = emptyList(),
+    val ruleHint: String? = null
 ) {
     val stageType: StageType
         get() = when (type) {
@@ -60,7 +72,8 @@ data class UnitInfo(
     val accentKey: String,
     val achievementTitle: String,
     val achievementDescription: String,
-    val stages: List<StageInfo>
+    val stages: List<StageInfo>,
+    val schemaVersion: Int = 1
 )
 
 @JsonClass(generateAdapter = true)
@@ -73,9 +86,12 @@ data class WordItem(
     val difficulty: Int,
     val difficultyLabel: String,
     val category: String,
-    val spellingSkills: List<String>,
+    val spellingSkills: List<String> = emptyList(),
     val audio: String,
-    val reviewEligible: Boolean = true
+    val reviewEligible: Boolean = true,
+    val ruleHint: String? = null,
+    val highlightPart: String? = null,
+    val schemaVersion: Int = 1
 )
 
 @JsonClass(generateAdapter = true)
@@ -85,11 +101,14 @@ data class SentenceItem(
     val displaySentence: String,
     val unitId: String,
     val stageId: String,
-    val knownWords: List<String>,
-    val newWords: List<String>,
-    val wordCount: Int,
-    val spellingSkills: List<String>,
-    val audio: String
+    val knownWords: List<String> = emptyList(),
+    val newWords: List<String> = emptyList(),
+    val wordCount: Int = 0,
+    val spellingSkills: List<String> = emptyList(),
+    val audio: String,
+    val ruleHint: String? = null,
+    val highlightPart: String? = null,
+    val schemaVersion: Int = 1
 )
 
 data class PracticeItem(
@@ -105,7 +124,9 @@ data class PracticeItem(
     val newWords: List<String> = emptyList(),
     val difficultyLabel: String = "",
     val category: String = "",
-    val isRecycledReview: Boolean = false
+    val isRecycledReview: Boolean = false,
+    val ruleHint: String? = null,
+    val highlightPart: String? = null
 )
 
 data class CurriculumData(

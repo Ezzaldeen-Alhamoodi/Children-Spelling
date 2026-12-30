@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,18 +32,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SlowMotionVideo
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TextFormat
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,8 +58,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,13 +76,19 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.AudioPlaybackState
 import com.example.data.model.ArabicNumberFormatter
+import com.example.data.model.PracticeInputMode
 import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
+import com.example.data.model.SelfAssessmentStatus
+import com.example.ui.ArabicLabels
 import com.example.ui.components.BundledIllustration
+import com.example.ui.components.KeyboardDictationSection
 import com.example.ui.components.StatusPill
+import com.example.ui.components.buildHighlightedArabicText
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.theme.CoralTertiary
 import com.example.ui.theme.CoralTertiaryContainer
+import com.example.ui.theme.MarigoldSecondary
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.MeadowSuccessContainer
 import com.example.ui.theme.SkyIndigo
@@ -90,14 +102,20 @@ import com.example.viewmodel.PracticeSessionState
 fun PracticeScreen(
     session: PracticeSessionState,
     audioState: AudioPlaybackState,
-    reviewItemIds: Set<String>,
     onBack: () -> Unit,
-    onPlayAudio: () -> Unit,
-    onToggleSlowMode: () -> Unit,
+    onPlayNormalAudio: () -> Unit,
+    onPlaySlowAudio: () -> Unit,
+    onRetryAudio: () -> Unit,
     onRevealAnswer: () -> Unit,
-    onToggleReview: () -> Unit,
+    onToggleTashkeel: () -> Unit,
+    onSubmitSelfAssessment: (SelfAssessmentStatus) -> Unit,
+    onSwitchPracticeMode: (PracticeInputMode) -> Unit,
+    onKeyboardInputChanged: (String) -> Unit,
+    onCheckKeyboardAnswer: () -> Unit,
+    onRetryKeyboardItem: () -> Unit,
+    onContinueAfterKeyboardMatch: () -> Unit,
+    onAddMistakeAndContinueFromKeyboard: () -> Unit,
     onPrevious: () -> Unit,
-    onNextOrFinish: () -> Unit,
     onGoToNextStage: (unitId: String, stageId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -114,9 +132,11 @@ fun PracticeScreen(
     }
 
     val item = session.currentItem ?: return
+    val isKeyboardMode = session.inputMode == PracticeInputMode.KEYBOARD
     val isRevealed = session.isCurrentRevealed
-    val isFlaggedForReview = item.id in reviewItemIds
-    val isPlayingCurrent = (audioState as? AudioPlaybackState.Playing)?.itemId == item.id
+    val playingState = (audioState as? AudioPlaybackState.Playing)?.takeIf { it.itemId == item.id }
+    val isPlayingNormal = playingState != null && !playingState.isSlowMode
+    val isPlayingSlow = playingState != null && playingState.isSlowMode
     val audioError = (audioState as? AudioPlaybackState.Error)?.takeIf { it.itemId == item.id }
 
     val counterText = when (item.type) {
@@ -133,7 +153,7 @@ fun PracticeScreen(
     }
 
     val scrollState = rememberScrollState()
-    LaunchedEffect(session.currentIndex) {
+    LaunchedEffect(session.currentIndex, session.inputMode) {
         scrollState.scrollTo(0)
     }
 
@@ -197,6 +217,40 @@ fun PracticeScreen(
                 strokeCap = StrokeCap.Round
             )
 
+            // Non-blocking Encouraging Feedback Banner after Self-Assessment
+            AnimatedVisibility(
+                visible = !session.lastFeedbackMessage.isNullOrBlank(),
+                enter = fadeIn() + expandVertically()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MeadowSuccessContainer,
+                    border = BorderStroke(1.dp, MeadowSuccess.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("self_assessment_feedback_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = StarGold,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = session.lastFeedbackMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0A472A)
+                        )
+                    }
+                }
+            }
+
             // Scrollable Dictation Area
             Column(
                 modifier = Modifier
@@ -205,295 +259,373 @@ fun PracticeScreen(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-            // Main Notebook Dictation Card
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                tonalElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .notebookPaperBackground()
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                // Main Notebook Dictation Card
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Item Type / Recycled Pill
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StatusPill(
-                            text = if (item.type == PracticeItemType.WORD) "كلمة للإملاء" else "جملة للإملاء",
-                            containerColor = if (item.type == PracticeItemType.WORD) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                SkyIndigoContainer
-                            },
-                            contentColor = if (item.type == PracticeItemType.WORD) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                SkyIndigo
-                            }
-                        )
-                        if (item.difficultyLabel.isNotBlank()) {
-                            StatusPill(
-                                text = item.difficultyLabel,
-                                containerColor = StarGoldSoft,
-                                contentColor = Color(0xFF6B4200)
-                            )
-                        } else if (item.isRecycledReview) {
-                            StatusPill(
-                                text = "مراجعة وتثبيت",
-                                containerColor = CoralTertiaryContainer,
-                                contentColor = CoralTertiary
-                            )
-                        }
-                    }
-
-                    // Audio Hero Area
                     Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .notebookPaperBackground()
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        if (!isRevealed) {
-                            BundledIllustration(
-                                drawableRes = R.drawable.img_notebook_practice_1798645068381,
-                                contentDescription = stringResource(R.string.cd_notebook_illustration),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(16f / 7.5f)
-                                    .clip(RoundedCornerShape(20.dp))
-                            )
-                        }
-
-                        // Primary Audio Listen Button
-                        Button(
-                            onClick = onPlayAudio,
-                            shape = RoundedCornerShape(22.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isPlayingCurrent) CoralTertiary else MaterialTheme.colorScheme.primary,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("practice_play_audio_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isPlayingCurrent) {
-                                    Icons.Rounded.GraphicEq
-                                } else {
-                                    Icons.AutoMirrored.Rounded.VolumeUp
-                                },
-                                contentDescription = stringResource(R.string.cd_audio_icon),
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = when {
-                                    isPlayingCurrent -> stringResource(R.string.practice_audio_playing)
-                                    isRevealed -> stringResource(R.string.practice_replay_button)
-                                    else -> stringResource(R.string.practice_listen_button)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // Speed Toggle Row (Normal vs Slow)
+                        // Item Type / Difficulty / Recycled Badge
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            FilledTonalButton(
-                                onClick = onToggleSlowMode,
-                                shape = RoundedCornerShape(50),
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                                modifier = Modifier.testTag("practice_speed_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (session.slowAudioMode) {
-                                        Icons.Rounded.SlowMotionVideo
-                                    } else {
-                                        Icons.Rounded.Speed
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (session.slowAudioMode) {
-                                        stringResource(R.string.practice_slow_mode)
-                                    } else {
-                                        stringResource(R.string.practice_normal_mode)
-                                    },
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
-
-                        // Clear Arabic Audio Error Card with Retry
-                        if (audioError != null) {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = CoralTertiaryContainer,
-                                border = BorderStroke(1.dp, CoralTertiary.copy(alpha = 0.4f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("practice_audio_error_banner")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ErrorOutline,
-                                            contentDescription = null,
-                                            tint = CoralTertiary
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.practice_audio_error_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF5D1606)
-                                        )
-                                    }
-                                    Text(
-                                        text = audioError.message,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF5D1606)
-                                    )
-                                    OutlinedButton(
-                                        onClick = onPlayAudio,
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, CoralTertiary),
-                                        modifier = Modifier.testTag("practice_audio_retry_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Replay,
-                                            contentDescription = null,
-                                            tint = CoralTertiary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.practice_audio_error_retry),
-                                            color = CoralTertiary
-                                        )
-                                    }
+                            StatusPill(
+                                text = ArabicLabels.practiceItemBadge(item.type),
+                                containerColor = if (item.type == PracticeItemType.WORD) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    SkyIndigoContainer
+                                },
+                                contentColor = if (item.type == PracticeItemType.WORD) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    SkyIndigo
                                 }
+                            )
+                            if (item.difficultyLabel.isNotBlank()) {
+                                StatusPill(
+                                    text = ArabicLabels.difficultyWithTitle(item.difficultyLabel),
+                                    containerColor = StarGoldSoft,
+                                    contentColor = Color(0xFF6B4200)
+                                )
+                            } else if (item.isRecycledReview) {
+                                StatusPill(
+                                    text = ArabicLabels.RECYCLED_REVIEW_BADGE,
+                                    containerColor = CoralTertiaryContainer,
+                                    contentColor = CoralTertiary
+                                )
                             }
                         }
-                    }
 
-                    // Before Reveal: Hidden Prompt + Reveal Button
-                    if (!isRevealed) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("practice_hidden_prompt")
+                        // Audio Hero Area
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
+                            if (!isKeyboardMode && !isRevealed) {
+                                BundledIllustration(
+                                    drawableRes = R.drawable.img_notebook_practice_1798645068381,
+                                    contentDescription = stringResource(R.string.cd_notebook_illustration),
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .aspectRatio(16f / 7.5f)
+                                        .clip(RoundedCornerShape(20.dp))
+                                )
+                            }
+
+                            // Two Clear Arabic Audio Buttons: «استمع» (1.0x) and «نطق بطيء» (0.75x)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = onPlayNormalAudio,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isPlayingNormal) CoralTertiary else MaterialTheme.colorScheme.primary,
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 54.dp)
+                                        .testTag("practice_play_normal_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Hearing,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
+                                        imageVector = if (isPlayingNormal) {
+                                            Icons.Rounded.GraphicEq
+                                        } else {
+                                            Icons.AutoMirrored.Rounded.VolumeUp
+                                        },
+                                        contentDescription = stringResource(R.string.cd_audio_icon),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isPlayingNormal) {
+                                            stringResource(R.string.practice_audio_playing_normal)
+                                        } else {
+                                            stringResource(R.string.practice_listen_normal)
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Text(
-                                    text = if (item.type == PracticeItemType.WORD) {
-                                        stringResource(R.string.practice_hide_hint)
-                                    } else {
-                                        stringResource(R.string.practice_sentence_hint)
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+
+                                FilledTonalButton(
+                                    onClick = onPlaySlowAudio,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = if (isPlayingSlow) CoralTertiary else SkyIndigoContainer,
+                                        contentColor = if (isPlayingSlow) Color.White else SkyIndigo
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 54.dp)
+                                        .testTag("practice_play_slow_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPlayingSlow) {
+                                            Icons.Rounded.GraphicEq
+                                        } else {
+                                            Icons.Rounded.SlowMotionVideo
+                                        },
+                                        contentDescription = stringResource(R.string.cd_slow_audio_icon),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isPlayingSlow) {
+                                            stringResource(R.string.practice_audio_playing_slow)
+                                        } else {
+                                            stringResource(R.string.practice_listen_slow)
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            // Clear Arabic Audio Error Card with Retry
+                            if (audioError != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = CoralTertiaryContainer,
+                                    border = BorderStroke(1.dp, CoralTertiary.copy(alpha = 0.4f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("practice_audio_error_banner")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ErrorOutline,
+                                                contentDescription = null,
+                                                tint = CoralTertiary
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.practice_audio_error_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF5D1606)
+                                            )
+                                        }
+                                        Text(
+                                            text = audioError.message,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF5D1606)
+                                        )
+                                        OutlinedButton(
+                                            onClick = onRetryAudio,
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = BorderStroke(1.dp, CoralTertiary),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("practice_audio_retry_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Replay,
+                                                contentDescription = null,
+                                                tint = CoralTertiary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = stringResource(R.string.practice_audio_error_retry),
+                                                color = CoralTertiary
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
-                        Button(
-                            onClick = onRevealAnswer,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            contentPadding = PaddingValues(vertical = 15.dp, horizontal = 24.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("reveal_answer_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Visibility,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.practice_reveal_answer),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                        // Subtle Secondary Mode Switcher (Notebook Mode stays the primary default)
+                        if (!isKeyboardMode) {
+                            // Before Reveal: Hidden Prompt + Reveal Button
+                            if (!isRevealed) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("practice_hidden_prompt")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Hearing,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Text(
+                                            text = if (item.type == PracticeItemType.WORD) {
+                                                stringResource(R.string.practice_hide_hint)
+                                            } else {
+                                                stringResource(R.string.practice_sentence_hint)
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
 
-                    // After Reveal: Smooth Animated Answer + Skills + Encouragement + Flag for Review
-                    AnimatedVisibility(
-                        visible = isRevealed,
-                        enter = fadeIn() + expandVertically(
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        )
-                    ) {
-                        RevealedAnswerSection(
-                            item = item,
-                            encouragementMessage = session.encouragementMessage,
-                            isFlaggedForReview = isFlaggedForReview,
-                            onToggleReview = onToggleReview
-                        )
+                                Button(
+                                    onClick = onRevealAnswer,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                    ),
+                                    contentPadding = PaddingValues(vertical = 15.dp, horizontal = 24.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 54.dp)
+                                        .testTag("reveal_answer_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Visibility,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.practice_reveal_answer),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                // Subtle secondary button to switch to optional Keyboard Dictation Mode
+                                TextButton(
+                                    onClick = { onSwitchPracticeMode(PracticeInputMode.KEYBOARD) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("switch_to_keyboard_mode_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Keyboard,
+                                        contentDescription = null,
+                                        tint = SkyIndigo,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.practice_switch_to_keyboard),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SkyIndigo
+                                    )
+                                }
+                            }
+
+                            // After Reveal: Smart Highlighted Answer + Tashkeel Toggle + Rule Hint + 3-Option Self-Assessment
+                            AnimatedVisibility(
+                                visible = isRevealed,
+                                enter = fadeIn() + expandVertically(
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                )
+                            ) {
+                                RevealedAnswerSection(
+                                    item = item,
+                                    showTashkeel = session.showTashkeel,
+                                    previousAssessment = session.currentAssessmentStatus,
+                                    encouragementMessage = session.encouragementMessage,
+                                    onToggleTashkeel = onToggleTashkeel,
+                                    onSubmitSelfAssessment = onSubmitSelfAssessment
+                                )
+                            }
+                        } else {
+                            // Optional Keyboard Dictation Mode
+                            KeyboardDictationSection(
+                                item = item,
+                                typedText = session.keyboardInput,
+                                emptyReminder = session.keyboardEmptyReminder,
+                                evaluation = session.keyboardEvaluation,
+                                hasUsedRetry = session.hasUsedRetryForCurrentItem,
+                                showTashkeel = session.showTashkeel,
+                                isLastItem = session.isLastItem,
+                                onInputChanged = onKeyboardInputChanged,
+                                onCheckAnswer = onCheckKeyboardAnswer,
+                                onToggleTashkeel = onToggleTashkeel,
+                                onRetry = onRetryKeyboardItem,
+                                onContinueAfterMatch = onContinueAfterKeyboardMatch,
+                                onAddMistakeAndContinue = onAddMistakeAndContinueFromKeyboard
+                            )
+
+                            // Clean subtle button to return to default Notebook Mode
+                            TextButton(
+                                onClick = { onSwitchPracticeMode(PracticeInputMode.NOTEBOOK) },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("switch_to_notebook_mode_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.practice_switch_to_notebook),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            }
-
-            // Pinned Bottom Navigation Controls: Previous & Next/Finish
+            // Pinned Bottom Navigation Bar: Previous + Contextual Arabic Guidance
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onPrevious,
                     enabled = session.currentIndex > 0,
                     shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp, horizontal = 18.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("practice_previous_button")
                 ) {
                     Icon(
@@ -509,39 +641,22 @@ fun PracticeScreen(
                     )
                 }
 
-                Button(
-                    onClick = onNextOrFinish,
-                    enabled = isRevealed,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (session.isLastItem) MeadowSuccess else MaterialTheme.colorScheme.primary,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
-                    modifier = Modifier
-                        .weight(1.35f)
-                        .testTag("practice_next_button")
-                ) {
-                    Text(
-                        text = when {
-                            !session.isLastItem -> stringResource(R.string.practice_next)
-                            session.isCustomReviewSession -> stringResource(R.string.practice_finish_review)
-                            else -> stringResource(R.string.practice_finish_stage)
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = if (session.isLastItem) {
-                            Icons.Rounded.CheckCircle
-                        } else {
-                            Icons.AutoMirrored.Rounded.ArrowForward
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Text(
+                    text = when {
+                        isKeyboardMode && session.keyboardEvaluation != null ->
+                            stringResource(R.string.practice_bottom_hint_keyboard_checked)
+                        isKeyboardMode ->
+                            stringResource(R.string.practice_bottom_hint_keyboard_input)
+                        isRevealed ->
+                            stringResource(R.string.practice_bottom_hint_after_reveal)
+                        else ->
+                            stringResource(R.string.practice_bottom_hint_before_reveal)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -551,10 +666,22 @@ fun PracticeScreen(
 @Composable
 private fun RevealedAnswerSection(
     item: PracticeItem,
+    showTashkeel: Boolean,
+    previousAssessment: SelfAssessmentStatus?,
     encouragementMessage: String,
-    isFlaggedForReview: Boolean,
-    onToggleReview: () -> Unit
+    onToggleTashkeel: () -> Unit,
+    onSubmitSelfAssessment: (SelfAssessmentStatus) -> Unit
 ) {
+    val activeText = if (showTashkeel) item.displayText else item.plainText
+    val highlightedAnswer = remember(activeText, item.highlightPart) {
+        buildHighlightedArabicText(
+            text = activeText,
+            highlightPart = item.highlightPart,
+            highlightColor = Color(0xFFC84B00),
+            highlightBackground = Color(0xFFFFE0B2)
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -562,7 +689,7 @@ private fun RevealedAnswerSection(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Large Clear Diacritized Arabic Answer Box
+        // Large Clear Arabic Answer Box with Highlighted Spelling Part + Tashkeel Toggle
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = MeadowSuccessContainer.copy(alpha = 0.65f),
@@ -572,22 +699,53 @@ private fun RevealedAnswerSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = item.displayText,
+                    text = highlightedAnswer,
                     style = if (item.type == PracticeItemType.WORD) {
-                        MaterialTheme.typography.displayLarge.copy(fontSize = 38.sp, lineHeight = 54.sp)
+                        MaterialTheme.typography.displayLarge.copy(fontSize = 38.sp, lineHeight = 56.sp)
                     } else {
-                        MaterialTheme.typography.headlineMedium.copy(fontSize = 25.sp, lineHeight = 40.sp)
+                        MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 40.sp)
                     },
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0A3D24),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.testTag("revealed_answer_text")
                 )
+
+                // Toggle between vocalized (displayWord) and unvocalized (word)
+                OutlinedButton(
+                    onClick = onToggleTashkeel,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.2.dp, MeadowSuccess.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.85f),
+                        contentColor = Color(0xFF0D5232)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("tashkeel_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.TextFormat,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (showTashkeel) {
+                            stringResource(R.string.practice_hide_tashkeel)
+                        } else {
+                            stringResource(R.string.practice_show_tashkeel)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 if (encouragementMessage.isNotBlank()) {
                     Text(
@@ -600,7 +758,71 @@ private fun RevealedAnswerSection(
             }
         }
 
-        // Spelling Skills Chips
+        // Arabic Rule Hint Tip Box directly below the revealed word
+        item.ruleHint?.takeIf { it.isNotBlank() }?.let { hint ->
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = StarGoldSoft,
+                border = BorderStroke(1.2.dp, StarGold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("rule_hint_box")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFE0B2)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lightbulb,
+                            contentDescription = stringResource(R.string.cd_rule_hint_icon),
+                            tint = Color(0xFFC84B00),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = ArabicLabels.RULE_HINT_TITLE,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF7A4100)
+                        )
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF4A2B00)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Category Badge & Spelling Skills Chips
+        if (item.category.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start
+            ) {
+                StatusPill(
+                    text = ArabicLabels.categoryWithTitle(item.category),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         if (item.spellingSkills.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -652,41 +874,126 @@ private fun RevealedAnswerSection(
             }
         }
 
-        // Optional Review Flag Button ("أحتاج إلى مراجعة هذه الكلمة / الجملة")
-        OutlinedButton(
-            onClick = onToggleReview,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(
-                width = 1.5.dp,
-                color = if (isFlaggedForReview) CoralTertiary else MaterialTheme.colorScheme.outline
-            ),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (isFlaggedForReview) CoralTertiaryContainer else Color.Transparent,
-                contentColor = if (isFlaggedForReview) CoralTertiary else MaterialTheme.colorScheme.onSurface
-            ),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 18.dp),
+        // Non-Punitive 3-Option Self-Assessment (Notebook Workflow)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("toggle_review_button")
+                .testTag("self_assessment_section")
         ) {
-            Icon(
-                imageVector = if (isFlaggedForReview) {
-                    Icons.Rounded.BookmarkAdded
-                } else {
-                    Icons.Rounded.BookmarkAdd
-                },
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = when {
-                    isFlaggedForReview -> stringResource(R.string.practice_added_to_review)
-                    item.type == PracticeItemType.WORD -> stringResource(R.string.practice_need_review_word)
-                    else -> stringResource(R.string.practice_need_review_sentence)
-                },
-                style = MaterialTheme.typography.labelLarge
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = ArabicLabels.SELF_ASSESSMENT_PROMPT,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (previousAssessment != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        StatusPill(
+                            text = ArabicLabels.selfAssessmentBadge(previousAssessment),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                // Option 1: «كتبتها صحيحة»
+                Button(
+                    onClick = { onSubmitSelfAssessment(SelfAssessmentStatus.MASTERED) },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MeadowSuccess,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("assess_mastered_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.practice_assess_mastered),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Option 2: «أخطأت فيها» (warm encouraging amber, never punitive)
+                OutlinedButton(
+                    onClick = { onSubmitSelfAssessment(SelfAssessmentStatus.MISTAKE) },
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.5.dp, MarigoldSecondary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = StarGoldSoft,
+                        contentColor = Color(0xFF7A4100)
+                    ),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("assess_mistake_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        tint = MarigoldSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.practice_assess_mistake),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Option 3: «أحتاج مراجعتها لاحقاً»
+                FilledTonalButton(
+                    onClick = { onSubmitSelfAssessment(SelfAssessmentStatus.NEEDS_REVIEW) },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = SkyIndigoContainer,
+                        contentColor = SkyIndigo
+                    ),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("assess_review_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BookmarkAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.practice_assess_review),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }
@@ -699,6 +1006,7 @@ private fun StageCompletionView(
     modifier: Modifier = Modifier
 ) {
     val result = session.completionResult
+    val earnedNewStar = result?.starAwarded == true
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -739,10 +1047,10 @@ private fun StageCompletionView(
                         modifier = Modifier.size(26.dp)
                     )
                     Text(
-                        text = if (session.isCustomReviewSession) {
-                            "مراجعة رائعة!"
-                        } else {
-                            stringResource(R.string.completion_star_awarded)
+                        text = when {
+                            session.isCustomReviewSession -> ArabicLabels.CUSTOM_REVIEW_COMPLETED_BADGE
+                            earnedNewStar -> stringResource(R.string.completion_star_awarded)
+                            else -> stringResource(R.string.completion_stage_replayed_badge)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -760,15 +1068,35 @@ private fun StageCompletionView(
             )
 
             Text(
-                text = if (session.isCustomReviewSession) {
-                    "أكملت مراجعة قائمتك الخاصة بنجاح! واصل التدريب لتثبت مهاراتك."
-                } else {
-                    stringResource(R.string.completion_stage_subtitle)
+                text = when {
+                    session.isCustomReviewSession -> ArabicLabels.CUSTOM_REVIEW_COMPLETED_SUBTITLE
+                    earnedNewStar -> stringResource(R.string.completion_stage_subtitle)
+                    else -> stringResource(R.string.completion_stage_replay_subtitle)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+
+            session.lastFeedbackMessage?.takeIf { it.isNotBlank() }?.let { feedback ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = StarGoldSoft,
+                    border = BorderStroke(1.dp, StarGold.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("completion_feedback_banner")
+                ) {
+                    Text(
+                        text = feedback,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF6B4200),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
+            }
 
             if (result?.unlockedAchievementTitle != null) {
                 Surface(
@@ -790,7 +1118,7 @@ private fun StageCompletionView(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "وسام جديد: ${result.unlockedAchievementTitle}",
+                                text = "${ArabicLabels.NEW_BADGE_PREFIX} ${result.unlockedAchievementTitle}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF0A472A)
@@ -813,6 +1141,7 @@ private fun StageCompletionView(
                     contentPadding = PaddingValues(vertical = 15.dp, horizontal = 24.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
                         .testTag("completion_next_stage_button")
                 ) {
                     Text(
@@ -833,6 +1162,7 @@ private fun StageCompletionView(
                     contentPadding = PaddingValues(vertical = 15.dp, horizontal = 24.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
                         .testTag("completion_next_unit_button")
                 ) {
                     Text(
@@ -854,6 +1184,7 @@ private fun StageCompletionView(
                 contentPadding = PaddingValues(vertical = 14.dp, horizontal = 24.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 52.dp)
                     .testTag("completion_back_button")
             ) {
                 Text(

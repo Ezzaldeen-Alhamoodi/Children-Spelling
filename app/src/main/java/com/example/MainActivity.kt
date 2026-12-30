@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.AndroidDictationAudioPlayer
+import com.example.audio.CustomVoiceRecorder
 import com.example.data.local.CurriculumLoader
 import com.example.data.local.db.SpellingDatabase
 import com.example.data.repository.SpellingRepository
@@ -32,7 +33,8 @@ class MainActivity : ComponentActivity() {
                 val spellingViewModel: SpellingViewModel = viewModel(
                     factory = SpellingViewModel.Factory(
                         repository = repository,
-                        audioControllerFactory = { AndroidDictationAudioPlayer(appContext) }
+                        audioControllerFactory = { AndroidDictationAudioPlayer(appContext) },
+                        voiceRecorderFactory = { CustomVoiceRecorder(appContext) }
                     )
                 )
                 SpellingApp(viewModel = spellingViewModel)

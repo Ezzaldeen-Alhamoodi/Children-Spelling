@@ -9,8 +9,10 @@ import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 sealed class AudioPlaybackState {
     data object Idle : AudioPlaybackState()
@@ -27,16 +29,29 @@ interface DictationAudioController {
 
 class AndroidDictationAudioPlayer(private val context: Context) : DictationAudioController {
 
+    companion object {
+        const val NORMAL_PLAYBACK_SPEED = 1.0f
+        const val SLOW_PLAYBACK_SPEED = 0.75f
+
+        fun speedForMode(slowMode: Boolean): Float =
+            if (slowMode) SLOW_PLAYBACK_SPEED else NORMAL_PLAYBACK_SPEED
+    }
+
     private val _playbackState = MutableStateFlow<AudioPlaybackState>(AudioPlaybackState.Idle)
     override val playbackState: StateFlow<AudioPlaybackState> = _playbackState.asStateFlow()
+
+    private val playbackGeneration = AtomicLong(0L)
+    private val playerLock = Any()
 
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var ttsUnavailable = false
     private var pendingSpeak: PendingSpeak? = null
+    private var activeUtteranceId: String? = null
 
     private data class PendingSpeak(
+        val generation: Long,
         val itemId: String,
         val spokenText: String,
         val slowMode: Boolean
@@ -74,12 +89,16 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                         if (!selectedOk) {
                             ttsReady = false
                             ttsUnavailable = true
-                            pendingSpeak?.let { pending ->
+                            val pending = synchronized(playerLock) {
+                                val current = pendingSpeak
+                                pendingSpeak = null
+                                current
+                            }
+                            if (pending != null && pending.generation == playbackGeneration.get()) {
                                 _playbackState.value = AudioPlaybackState.Error(
                                     itemId = pending.itemId,
                                     message = "تعذر تشغيل الصوت لهذا العنصر حالياً. حاول الضغط على «إعادة المحاولة»."
                                 )
-                                pendingSpeak = null
                             }
                         } else {
                             ttsReady = true
@@ -88,29 +107,39 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                                 override fun onStart(utteranceId: String?) = Unit
 
                                 override fun onDone(utteranceId: String?) {
-                                    _playbackState.value = AudioPlaybackState.Idle
+                                    if (utteranceId != null && utteranceId == activeUtteranceId) {
+                                        _playbackState.value = AudioPlaybackState.Idle
+                                    }
                                 }
 
                                 @Deprecated("Deprecated in Java")
                                 override fun onError(utteranceId: String?) {
-                                    val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
-                                    _playbackState.value = AudioPlaybackState.Error(
-                                        itemId = currentId,
-                                        message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
-                                    )
+                                    if (utteranceId != null && utteranceId == activeUtteranceId) {
+                                        val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
+                                        _playbackState.value = AudioPlaybackState.Error(
+                                            itemId = currentId,
+                                            message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
+                                        )
+                                    }
                                 }
 
                                 override fun onError(utteranceId: String?, errorCode: Int) {
-                                    val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
-                                    _playbackState.value = AudioPlaybackState.Error(
-                                        itemId = currentId,
-                                        message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
-                                    )
+                                    if (utteranceId != null && utteranceId == activeUtteranceId) {
+                                        val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
+                                        _playbackState.value = AudioPlaybackState.Error(
+                                            itemId = currentId,
+                                            message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
+                                        )
+                                    }
                                 }
                             })
-                            pendingSpeak?.let { pending ->
+                            val pending = synchronized(playerLock) {
+                                val current = pendingSpeak
                                 pendingSpeak = null
-                                speakWithTts(pending.itemId, pending.spokenText, pending.slowMode)
+                                current
+                            }
+                            if (pending != null && pending.generation == playbackGeneration.get()) {
+                                speakWithTts(pending.generation, pending.itemId, pending.spokenText, pending.slowMode)
                             }
                         }
                     }
@@ -126,28 +155,54 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
     }
 
     override fun play(itemId: String, audioAssetPath: String, spokenText: String, slowMode: Boolean) {
-        stopMediaOnly()
+        val generation = playbackGeneration.incrementAndGet()
+        synchronized(playerLock) {
+            pendingSpeak = null
+            activeUtteranceId = null
+            stopMediaOnlyLocked()
+        }
         runCatching { tts?.stop() }
 
-        val resolvedAsset = resolveExistingAssetPath(audioAssetPath)
-        if (resolvedAsset != null) {
-            val started = playLocalAsset(itemId, resolvedAsset, spokenText, slowMode)
+        // 1) Support private custom voice recordings stored in context.filesDir/custom_audio/
+        val customFile = resolveExistingLocalFile(audioAssetPath)
+        if (customFile != null) {
+            val started = playLocalFile(generation, itemId, customFile, spokenText, slowMode)
             if (started) return
         }
 
-        fallbackToTts(itemId, spokenText, slowMode)
+        // 2) Support bundled core curriculum MP3 assets
+        val resolvedAsset = resolveExistingAssetPath(audioAssetPath)
+        if (resolvedAsset != null) {
+            val started = playLocalAsset(generation, itemId, resolvedAsset, spokenText, slowMode)
+            if (started) return
+        }
+
+        // 3) Seamless Arabic TextToSpeech fallback (e.g., custom words without voice recording)
+        fallbackToTts(generation, itemId, spokenText, slowMode)
     }
 
-    private fun fallbackToTts(itemId: String, spokenText: String, slowMode: Boolean) {
+    private fun resolveExistingLocalFile(path: String): File? {
+        if (path.isBlank()) return null
+        val cleaned = if (path.startsWith("file://")) path.removePrefix("file://") else path
+        if (!cleaned.startsWith("/")) return null
+        val file = File(cleaned)
+        return if (file.exists() && file.isFile && file.length() > 0L) file else null
+    }
+
+    private fun fallbackToTts(generation: Long, itemId: String, spokenText: String, slowMode: Boolean) {
+        if (generation != playbackGeneration.get()) return
         if (ttsReady) {
-            speakWithTts(itemId, spokenText, slowMode)
+            speakWithTts(generation, itemId, spokenText, slowMode)
         } else if (ttsUnavailable) {
             _playbackState.value = AudioPlaybackState.Error(
                 itemId = itemId,
                 message = "تعذر تشغيل التسجيل الصوتي حالياً. تأكد من رفع مستوى الصوت ثم اضغط «إعادة المحاولة»."
             )
         } else {
-            pendingSpeak = PendingSpeak(itemId, spokenText, slowMode)
+            synchronized(playerLock) {
+                if (generation != playbackGeneration.get()) return
+                pendingSpeak = PendingSpeak(generation, itemId, spokenText, slowMode)
+            }
             _playbackState.value = AudioPlaybackState.Playing(
                 itemId = itemId,
                 isSlowMode = slowMode,
@@ -157,7 +212,9 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
     }
 
     private fun resolveExistingAssetPath(primaryPath: String): String? {
-        if (primaryPath.isBlank()) return null
+        if (primaryPath.isBlank() || primaryPath.startsWith("/") || primaryPath.startsWith("file://")) {
+            return null
+        }
         val candidates = buildList {
             add(primaryPath)
             val dotIdx = primaryPath.lastIndexOf('.')
@@ -179,12 +236,51 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         return null
     }
 
+    private fun playLocalFile(
+        generation: Long,
+        itemId: String,
+        file: File,
+        fallbackText: String,
+        slowMode: Boolean
+    ): Boolean {
+        return prepareAndPlayMediaPlayer(
+            generation = generation,
+            itemId = itemId,
+            fallbackText = fallbackText,
+            slowMode = slowMode
+        ) { mp ->
+            mp.setDataSource(file.absolutePath)
+        }
+    }
+
     private fun playLocalAsset(
+        generation: Long,
         itemId: String,
         assetPath: String,
         fallbackText: String,
         slowMode: Boolean
     ): Boolean {
+        return prepareAndPlayMediaPlayer(
+            generation = generation,
+            itemId = itemId,
+            fallbackText = fallbackText,
+            slowMode = slowMode
+        ) { mp ->
+            context.assets.openFd(assetPath).use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+        }
+    }
+
+    private fun prepareAndPlayMediaPlayer(
+        generation: Long,
+        itemId: String,
+        fallbackText: String,
+        slowMode: Boolean,
+        configureSource: (MediaPlayer) -> Unit
+    ): Boolean {
+        val speed = speedForMode(slowMode)
+        var createdPlayer: MediaPlayer? = null
         return try {
             val player = MediaPlayer().apply {
                 setAudioAttributes(
@@ -193,40 +289,89 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
-                context.assets.openFd(assetPath).use { afd ->
-                    setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                }
+                configureSource(this)
                 setOnPreparedListener { mp ->
+                    if (generation != playbackGeneration.get()) {
+                        releasePlayerSafely(mp)
+                        return@setOnPreparedListener
+                    }
                     runCatching {
-                        mp.playbackParams = PlaybackParams().setSpeed(if (slowMode) 0.76f else 1.0f)
+                        val params = runCatching { mp.playbackParams }.getOrElse { PlaybackParams() }
+                        params.speed = speed
+                        mp.playbackParams = params
+                    }
+                    if (generation != playbackGeneration.get()) {
+                        releasePlayerSafely(mp)
+                        return@setOnPreparedListener
                     }
                     _playbackState.value = AudioPlaybackState.Playing(
                         itemId = itemId,
                         isSlowMode = slowMode,
                         usingLocalRecording = true
                     )
-                    mp.start()
+                    runCatching {
+                        if (!mp.isPlaying) {
+                            mp.start()
+                        }
+                    }.onFailure {
+                        synchronized(playerLock) {
+                            if (mediaPlayer === mp) {
+                                stopMediaOnlyLocked()
+                            } else {
+                                releasePlayerSafely(mp)
+                            }
+                        }
+                        fallbackToTts(generation, itemId, fallbackText, slowMode)
+                    }
                 }
-                setOnCompletionListener {
-                    _playbackState.value = AudioPlaybackState.Idle
-                    stopMediaOnly()
+                setOnCompletionListener { mp ->
+                    synchronized(playerLock) {
+                        if (mediaPlayer === mp) {
+                            stopMediaOnlyLocked()
+                        } else {
+                            releasePlayerSafely(mp)
+                        }
+                    }
+                    if (generation == playbackGeneration.get()) {
+                        _playbackState.value = AudioPlaybackState.Idle
+                    }
                 }
-                setOnErrorListener { _, _, _ ->
-                    stopMediaOnly()
-                    fallbackToTts(itemId, fallbackText, slowMode)
+                setOnErrorListener { mp, _, _ ->
+                    synchronized(playerLock) {
+                        if (mediaPlayer === mp) {
+                            stopMediaOnlyLocked()
+                        } else {
+                            releasePlayerSafely(mp)
+                        }
+                    }
+                    if (generation == playbackGeneration.get()) {
+                        fallbackToTts(generation, itemId, fallbackText, slowMode)
+                    }
                     true
                 }
-                prepareAsync()
             }
-            mediaPlayer = player
+            createdPlayer = player
+            synchronized(playerLock) {
+                if (generation != playbackGeneration.get()) {
+                    releasePlayerSafely(player)
+                    return true
+                }
+                stopMediaOnlyLocked()
+                mediaPlayer = player
+            }
+            player.prepareAsync()
             true
         } catch (_: Exception) {
-            stopMediaOnly()
+            createdPlayer?.let { releasePlayerSafely(it) }
+            synchronized(playerLock) {
+                stopMediaOnlyLocked()
+            }
             false
         }
     }
 
-    private fun speakWithTts(itemId: String, spokenText: String, slowMode: Boolean) {
+    private fun speakWithTts(generation: Long, itemId: String, spokenText: String, slowMode: Boolean) {
+        if (generation != playbackGeneration.get()) return
         val engine = tts
         if (engine == null) {
             _playbackState.value = AudioPlaybackState.Error(
@@ -236,8 +381,11 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
             return
         }
         try {
-            engine.setSpeechRate(if (slowMode) 0.62f else 0.84f)
-            engine.setPitch(1.02f)
+            val speed = speedForMode(slowMode)
+            engine.setSpeechRate(speed)
+            engine.setPitch(1.0f)
+            val utteranceId = "dictation_${generation}_${itemId}_${UUID.randomUUID()}"
+            activeUtteranceId = utteranceId
             _playbackState.value = AudioPlaybackState.Playing(
                 itemId = itemId,
                 isSlowMode = slowMode,
@@ -247,35 +395,46 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                 spokenText,
                 TextToSpeech.QUEUE_FLUSH,
                 null,
-                "dictation_${itemId}_${UUID.randomUUID()}"
+                utteranceId
             )
-            if (result == TextToSpeech.ERROR) {
+            if (result == TextToSpeech.ERROR && generation == playbackGeneration.get()) {
                 _playbackState.value = AudioPlaybackState.Error(
                     itemId = itemId,
                     message = "تعذر تشغيل النطق العربي الآن. حاول مرة أخرى."
                 )
             }
         } catch (_: Exception) {
-            _playbackState.value = AudioPlaybackState.Error(
-                itemId = itemId,
-                message = "تعذر تشغيل النطق العربي الآن. حاول مرة أخرى."
-            )
+            if (generation == playbackGeneration.get()) {
+                _playbackState.value = AudioPlaybackState.Error(
+                    itemId = itemId,
+                    message = "تعذر تشغيل النطق العربي الآن. حاول مرة أخرى."
+                )
+            }
         }
     }
 
-    private fun stopMediaOnly() {
+    private fun releasePlayerSafely(mp: MediaPlayer) {
+        runCatching {
+            if (mp.isPlaying) mp.stop()
+        }
+        runCatching { mp.reset() }
+        runCatching { mp.release() }
+    }
+
+    private fun stopMediaOnlyLocked() {
         mediaPlayer?.let { mp ->
-            runCatching {
-                if (mp.isPlaying) mp.stop()
-                mp.release()
-            }
+            releasePlayerSafely(mp)
         }
         mediaPlayer = null
     }
 
     override fun stop() {
-        pendingSpeak = null
-        stopMediaOnly()
+        playbackGeneration.incrementAndGet()
+        synchronized(playerLock) {
+            pendingSpeak = null
+            activeUtteranceId = null
+            stopMediaOnlyLocked()
+        }
         runCatching { tts?.stop() }
         _playbackState.value = AudioPlaybackState.Idle
     }

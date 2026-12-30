@@ -32,6 +32,10 @@
     <string name="unit_enter_button">افتح الوحدة</string>
     <string name="unit_revisit_button">مراجعة الوحدة</string>
     <string name="unit_locked_hint">أكمل الوحدة السابقة لتفتح هذه المغامرة</string>
+    <string name="custom_units_section_title">وحدات الإملاء المدرسية المخصصة</string>
+    <string name="custom_unit_badge">وحدة مخصصة</string>
+    <string name="custom_unit_words_count_format">%1$s كلمات</string>
+    <string name="custom_unit_start_practice">ابدأ التدريب</string>
 
     <!-- Unit Detail & Stages -->
     <string name="stage_locked_message">أكمل المرحلة السابقة لتفتح هذه المرحلة تلقائياً</string>
@@ -43,39 +47,66 @@
     <string name="unit_path_title">مراحل الوحدة المترابطة</string>
 
     <!-- Practice Screen -->
-    <string name="practice_listen_button">استمع للنطق</string>
-    <string name="practice_replay_button">إعادة الاستماع</string>
-    <string name="practice_slow_mode">نطق بطيء</string>
-    <string name="practice_normal_mode">نطق عادي</string>
+    <string name="practice_listen_normal">استمع</string>
+    <string name="practice_listen_slow">نطق بطيء</string>
+    <string name="practice_audio_playing_normal">جارٍ الاستماع…</string>
+    <string name="practice_audio_playing_slow">نطق بطيء…</string>
     <string name="practice_reveal_answer">إظهار الإجابة</string>
+    <string name="practice_show_tashkeel">إظهار التشكيل</string>
+    <string name="practice_hide_tashkeel">إخفاء التشكيل</string>
+    <string name="practice_assess_mastered">كتبتها صحيحة</string>
+    <string name="practice_assess_mistake">أخطأت فيها</string>
+    <string name="practice_assess_review">أحتاج مراجعتها لاحقاً</string>
     <string name="practice_hide_hint">استمع جيداً، واكتب في دفترك المدرسي قبل إظهار الإجابة</string>
     <string name="practice_sentence_hint">استمع إلى الجملة كاملة، واكتبها في دفترك، ثم اضغط على «إظهار الإجابة»</string>
-    <string name="practice_need_review_word">أحتاج إلى مراجعة هذه الكلمة</string>
-    <string name="practice_need_review_sentence">أحتاج إلى مراجعة هذه الجملة</string>
-    <string name="practice_added_to_review">مضافة إلى قائمة المراجعة</string>
     <string name="practice_previous">السابق</string>
-    <string name="practice_next">التالي</string>
-    <string name="practice_finish_stage">إنهاء المرحلة</string>
-    <string name="practice_finish_review">إنهاء المراجعة</string>
+    <string name="practice_bottom_hint_before_reveal">استمع ثم اكتب في دفترك واضغط «إظهار الإجابة»</string>
+    <string name="practice_bottom_hint_after_reveal">اختر تقييمك لتنتقل للتدريب التالي</string>
     <string name="practice_word_counter_format">الكلمة %1$s من %2$s</string>
     <string name="practice_sentence_counter_format">الجملة %1$s من %2$s</string>
     <string name="practice_item_counter_format">التدريب %1$s من %2$s</string>
     <string name="practice_spelling_skills_title">المهارات الإملائية:</string>
     <string name="practice_new_words_title">كلمات جديدة في هذه الجملة:</string>
-    <string name="practice_audio_playing">جارٍ النطق الآن…</string>
     <string name="practice_audio_error_title">تعذر تشغيل الصوت حالياً</string>
     <string name="practice_audio_error_retry">إعادة المحاولة</string>
     <string name="practice_back_description">العودة</string>
+    <string name="practice_mode_notebook_badge">وضع الدفتر</string>
+    <string name="practice_mode_keyboard_badge">وضع لوحة المفاتيح</string>
+    <string name="practice_switch_to_keyboard">الدفتر غير معي؟ اكتب بلوحة المفاتيح</string>
+    <string name="practice_switch_to_notebook">العودة إلى وضع الدفتر</string>
+    <string name="practice_keyboard_word_placeholder">اكتب الكلمة هنا…</string>
+    <string name="practice_keyboard_sentence_placeholder">اكتب الجملة كاملة هنا…</string>
+    <string name="practice_keyboard_word_hint">استمع جيداً ثم اكتب الكلمة بلوحة المفاتيح واضغط «تحقّق من كتابتي»</string>
+    <string name="practice_keyboard_sentence_hint">استمع إلى الجملة كاملة ثم اكتبها بلوحة المفاتيح واضغط «تحقّق من كتابتي»</string>
+    <string name="practice_keyboard_check_button">تحقّق من كتابتي</string>
+    <string name="practice_keyboard_empty_word">اكتب الكلمة أولاً ثم اضغط للتحقق</string>
+    <string name="practice_keyboard_empty_sentence">اكتب الجملة أولاً ثم اضغط للتحقق</string>
+    <string name="practice_keyboard_match_title">أحسنت! كتابتك صحيحة تماماً</string>
+    <string name="practice_keyboard_mismatch_word_title">محاولة رائعة! قارن كتابتك بالكلمة الصحيحة</string>
+    <string name="practice_keyboard_mismatch_sentence_title">محاولة جميلة! انظر إلى الكلمات الصحيحة وما يحتاج تعديلاً</string>
+    <string name="practice_keyboard_typed_label">ما كتبته:</string>
+    <string name="practice_keyboard_correct_label">الكتابة الصحيحة:</string>
+    <string name="practice_keyboard_word_by_word_label">مقارنة كلمة بكلمة:</string>
+    <string name="practice_keyboard_missing_word_prefix">كلمة ناقصة:</string>
+    <string name="practice_keyboard_extra_word_prefix">كلمة زائدة:</string>
+    <string name="practice_keyboard_retry_button">حاول كتابتها مرة أخرى</string>
+    <string name="practice_keyboard_review_continue_button">أضفها للمراجعة وتابع</string>
+    <string name="practice_keyboard_next_button">التدريب التالي</string>
+    <string name="practice_keyboard_finish_stage_button">إنهاء المرحلة</string>
+    <string name="practice_bottom_hint_keyboard_input">استمع ثم اكتب إجابتك واضغط «تحقّق من كتابتي»</string>
+    <string name="practice_bottom_hint_keyboard_checked">تأمل الإجابة ثم اختر المتابعة للتدريب التالي</string>
 
     <!-- Stage Completion -->
     <string name="completion_stage_title">أحسنت يا بطل!</string>
     <string name="completion_stage_subtitle">لقد أكملت هذه المرحلة بنجاح وحصلت على نجمة جديدة</string>
+    <string name="completion_stage_replay_subtitle">لقد أعدت إكمال هذه المرحلة بنجاح، أحسنت على المثابرة!</string>
     <string name="completion_unit_badge_unlocked">فتحت وسام الوحدة وأصبحت الوحدة التالية جاهزة!</string>
     <string name="completion_next_stage_button">المرحلة التالية</string>
     <string name="completion_next_unit_button">انتقل إلى الوحدة التالية</string>
     <string name="completion_back_to_unit">العودة إلى الوحدة</string>
     <string name="completion_back_to_review">العودة إلى المراجعة</string>
     <string name="completion_star_awarded">نجمة جديدة!</string>
+    <string name="completion_stage_replayed_badge">مراجعة ممتازة!</string>
 
     <!-- Review Screen -->
     <string name="review_screen_title">قائمة المراجعة</string>
@@ -87,7 +118,7 @@
     <string name="review_mastered_button">أتقنتها</string>
     <string name="review_listen_description">استمع إلى العنصر</string>
     <string name="review_empty_title">قائمة المراجعة فارغة حالياً!</string>
-    <string name="review_empty_message">أحسنت! عندما تصادف كلمة أو جملة صعبة أثناء التدريب، اضغط على «أحتاج إلى مراجعة هذه الكلمة» لتجدها هنا دائماً.</string>
+    <string name="review_empty_message">أحسنت! عندما تختار «أخطأت فيها» أو «أحتاج مراجعتها لاحقاً» أثناء التدريب، ستجد الكلمات والجمل هنا لتتدرب عليها مجدداً.</string>
     <string name="review_go_to_units">استكشف الوحدات</string>
     <string name="review_practice_title">تدريب المراجعة الخاصة</string>
 
@@ -109,10 +140,83 @@
     <string name="progress_reset_cancel">إلغاء</string>
     <string name="progress_reset_done">تمت إعادة ضبط التقدم بنجاح، هيا نبدأ رحلة جديدة!</string>
 
+    <!-- Parent / Teacher Mode -->
+    <string name="parent_mode_button">وضع ولي الأمر</string>
+    <string name="parent_mode_title">وضع ولي الأمر والمعلم</string>
+    <string name="parent_mode_subtitle">متابعة المهارات، إعداد إملاء المدرسة الأسبوعي، والنسخ الاحتياطي</string>
+    <string name="parent_lock_title">التحقق من ولي الأمر</string>
+    <string name="parent_lock_description">لحماية إعدادات التطبيق، يرجى حل المسألة الحسابية التالية:</string>
+    <string name="parent_lock_answer_label">الإجابة</string>
+    <string name="parent_lock_confirm">دخول</string>
+    <string name="parent_lock_cancel">إلغاء</string>
+    <string name="parent_lock_new_question">سؤال آخر</string>
+    <string name="parent_lock_wrong_answer">الإجابة غير صحيحة، حاول مرة أخرى.</string>
+
+    <!-- Skill Mastery Report -->
+    <string name="parent_skills_title">تقرير المهارات الإملائية</string>
+    <string name="parent_skills_subtitle">ملخص مستوى الإتقان في المهارات الأساسية بناءً على تدريبات الطفل</string>
+    <string name="parent_practice_weak_skills">تدرّب على المهارات الضعيفة</string>
+    <string name="parent_practice_single_skill">تدرّب على هذه المهارة</string>
+    <string name="parent_skill_counts_format">أُتقن %1$s من %2$s متدرَّب عليها (الإجمالي %3$s)</string>
+
+    <!-- Custom Weekly School Units -->
+    <string name="parent_custom_units_title">وحدات الإملاء المدرسية</string>
+    <string name="parent_custom_units_subtitle">أنشئ وحدة مخصصة لإملاء الأسبوع المدرسي مع إمكانية تسجيل النطق بصوتك</string>
+    <string name="parent_create_custom_unit">إنشاء وحدة مخصصة جديدة</string>
+    <string name="parent_custom_units_empty">لم تُنشئ أي وحدة مخصصة بعد. يمكنك إضافة كلمات إملاء الأسبوع المدرسي بسهولة هنا.</string>
+    <string name="parent_edit_unit">تعديل</string>
+    <string name="parent_delete_unit">حذف</string>
+    <string name="parent_delete_unit_confirm_title">حذف الوحدة المخصصة</string>
+    <string name="parent_delete_unit_confirm_message">هل تريد حذف هذه الوحدة المخصصة وجميع كلماتها وتسجيلاتها الصوتية؟</string>
+    <string name="custom_editor_title_new">إنشاء وحدة مخصصة</string>
+    <string name="custom_editor_title_edit">تعديل الوحدة المخصصة</string>
+    <string name="custom_editor_unit_title_label">عنوان الوحدة المخصصة</string>
+    <string name="custom_editor_unit_title_hint">مثال: إملاء الأسبوع الخامس</string>
+    <string name="custom_editor_word_plain_label">الكلمة بدون تشكيل *</string>
+    <string name="custom_editor_word_vocalized_label">الكلمة بالتشكيل (اختياري)</string>
+    <string name="custom_editor_highlight_label">الجزء المراد إبرازه (اختياري)</string>
+    <string name="custom_editor_hint_label">تلميح القاعدة الإملائية (اختياري)</string>
+    <string name="custom_editor_add_word">إضافة كلمة جديدة</string>
+    <string name="custom_editor_save_unit">حفظ الوحدة المخصصة</string>
+    <string name="custom_editor_record_voice">تسجيل الصوت</string>
+    <string name="custom_editor_stop_recording">إيقاف التسجيل</string>
+    <string name="custom_editor_play_recording">استمع للتسجيل</string>
+    <string name="custom_editor_delete_recording">حذف التسجيل</string>
+    <string name="custom_editor_tts_fallback_note">بدون تسجيل صوتي: سيُقرأ النطق تلقائياً بالصوت العربي الآلي</string>
+    <string name="custom_editor_recorded_badge">مسجَّلة بصوتك</string>
+    <string name="mic_permission_rationale_title">إذن الميكروفون للتسجيل الصوتي</string>
+    <string name="mic_permission_rationale_message">نحتاج إذن الميكروفون فقط لتسجيل نطق كلمات الإملاء بصوتك وحفظها محلياً على الجهاز. يمكنك أيضاً المتابعة بدون تسجيل وسيعمل النطق العربي الآلي تلقائياً.</string>
+    <string name="mic_permission_allow">السماح بالتسجيل</string>
+    <string name="mic_permission_denied_message">لم يُمنح إذن الميكروفون. لا تقلق، ستُقرأ الكلمات تلقائياً بالصوت العربي الآلي.</string>
+
+    <!-- Offline SAF Backup & Restore -->
+    <string name="parent_backup_title">النسخ الاحتياطي والاستعادة</string>
+    <string name="parent_backup_subtitle">احفظ تقدم الطفل ووحداته المخصصة في ملف محلي دون إنترنت واستعده في أي وقت</string>
+    <string name="parent_export_backup">حفظ نسخة احتياطية</string>
+    <string name="parent_import_backup">استعادة نسخة احتياطية</string>
+    <string name="backup_restore_confirm_title">تأكيد استعادة النسخة الاحتياطية</string>
+    <string name="backup_restore_overwrite">استبدال التقدم الحالي</string>
+    <string name="backup_restore_merge">دمج مع التقدم الحالي</string>
+    <string name="backup_restore_cancel">إلغاء</string>
+
+    <!-- About App & Developer Credit -->
+    <string name="developer_name">عزالدين نشوان الحمودي</string>
+    <string name="home_developer_footer">تطوير: عزالدين نشوان الحمودي</string>
+    <string name="about_app_button">حول التطبيق</string>
+    <string name="about_app_title">حول التطبيق</string>
+    <string name="about_app_developer_format">المطور: %1$s</string>
+    <string name="about_app_version_format">الإصدار: %1$s</string>
+    <string name="about_app_description">تطبيق تعليمي عربي يعمل دون إنترنت لتطوير مهارات الإملاء والكتابة الصحيحة لطلاب الصف الثالث الأساسي بأسلوب تفاعلي مشجّع.</string>
+    <string name="about_app_close">إغلاق</string>
+
     <!-- Content Descriptions -->
     <string name="cd_hero_illustration">رسم تعليمي لدفتر الإملاء والنجوم</string>
     <string name="cd_trophy_illustration">كأس الإنجاز والنجوم</string>
     <string name="cd_notebook_illustration">دفتر مدرسي وقلم للتدريب على الإملاء</string>
     <string name="cd_star_icon">نجمة مكافأة</string>
     <string name="cd_audio_icon">تشغيل الصوت</string>
+    <string name="cd_slow_audio_icon">تشغيل النطق البطيء</string>
+    <string name="cd_rule_hint_icon">تلميح القاعدة الإملائية</string>
+    <string name="cd_parent_mode_icon">وضع ولي الأمر</string>
+    <string name="cd_about_app_icon">حول التطبيق</string>
 </resources>

@@ -10,7 +10,10 @@
     "category": "المدرسة",
     "spellingSkills": ["التاء المربوطة", "السكون"],
     "audio": "audio/words/W001.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ة",
+    "ruleHint": "تُكتب بالتاء المربوطة (ة) لأننا ننطقها هاءً عند الوقف وتاءً عند الوصل.",
+    "schemaVersion": 1
   },
   {
     "id": "W002",
@@ -23,7 +26,10 @@
     "category": "المدرسة",
     "spellingSkills": ["التاء المربوطة", "السكون"],
     "audio": "audio/words/W002.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ة",
+    "ruleHint": "تنتهي بتاء مربوطة (ة) تُنطق هاءً عند الوقف وتاءً عند الوصل.",
+    "schemaVersion": 1
   },
   {
     "id": "W003",
@@ -36,7 +42,10 @@
     "category": "القراءة",
     "spellingSkills": ["الهمزة المتوسطة على السطر", "المد بالألف", "التاء المربوطة"],
     "audio": "audio/words/W003.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "اء",
+    "ruleHint": "تُكتب الهمزة المتوسطة مفتوحةً على السطر لأنها جاءت بعد ألف مدّ ساكنة.",
+    "schemaVersion": 1
   },
   {
     "id": "W004",
@@ -49,7 +58,10 @@
     "category": "القراءة",
     "spellingSkills": ["المد بالياء", "التاء المربوطة"],
     "audio": "audio/words/W004.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "في",
+    "ruleHint": "فيها مدّ بالياء بعد حرف مكسور (فِي) وتنتهي بتاء مربوطة (ة).",
+    "schemaVersion": 1
   },
   {
     "id": "W005",
@@ -62,7 +74,10 @@
     "category": "القراءة",
     "spellingSkills": ["الشدة", "التاء المربوطة"],
     "audio": "audio/words/W005.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ص",
+    "ruleHint": "حرف الصاد مشدّد (صّ) لأنه يُنطق مرتين متتاليتين، وتنتهي الكلمة بتاء مربوطة.",
+    "schemaVersion": 1
   },
   {
     "id": "W006",
@@ -75,7 +90,10 @@
     "category": "الأخلاق",
     "spellingSkills": ["المد بالألف", "التاء المربوطة"],
     "audio": "audio/words/W006.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "سا",
+    "ruleHint": "فيها مدّ بالألف بعد السين المفتوحة (سَا) وتنتهي بتاء مربوطة (ة).",
+    "schemaVersion": 1
   },
   {
     "id": "W007",
@@ -88,7 +106,10 @@
     "category": "البيئة",
     "spellingSkills": ["المد بالياء", "التاء المربوطة"],
     "audio": "audio/words/W007.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "دي",
+    "ruleHint": "فيها مدّ بالياء بعد الدال المكسورة (دِي) وتنتهي بتاء مربوطة (ة).",
+    "schemaVersion": 1
   },
   {
     "id": "W008",
@@ -101,7 +122,10 @@
     "category": "البيئة",
     "spellingSkills": ["حرف الظاء", "المد بالألف", "التاء المربوطة"],
     "audio": "audio/words/W008.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ظا",
+    "ruleHint": "تُكتب بحرف الظاء (ظ) ممدوداً بالألف، وتنتهي بتاء مربوطة (ة).",
+    "schemaVersion": 1
   },
   {
     "id": "W009",
@@ -114,7 +138,10 @@
     "category": "الصحة",
     "spellingSkills": ["الألف المقصورة", "السكون"],
     "audio": "audio/words/W009.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ى",
+    "ruleHint": "تنتهي بألف مقصورة (ى) بلا نقطتين لأنها جاءت رابعةً فأكثر في الاسم.",
+    "schemaVersion": 1
   },
   {
     "id": "W010",
@@ -127,7 +154,10 @@
     "category": "الأسرة",
     "spellingSkills": ["الهمزة المتوسطة على نبرة", "التاء المربوطة"],
     "audio": "audio/words/W010.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ئ",
+    "ruleHint": "تُكتب الهمزة المتوسطة على نبرة (ئ) لأنها مكسورة والكسرة أقوى الحركات.",
+    "schemaVersion": 1
   },
   {
     "id": "W011",
@@ -140,7 +170,10 @@
     "category": "البيئة",
     "spellingSkills": ["الهمزة المتوسطة على نبرة بعد ياء", "التاء المربوطة"],
     "audio": "audio/words/W011.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "يئ",
+    "ruleHint": "تُكتب الهمزة المتوسطة على نبرة (ئ) لأنها جاءت بعد ياء مدّ ساكنة.",
+    "schemaVersion": 1
   },
   {
     "id": "W012",
@@ -153,7 +186,10 @@
     "category": "الأخلاق",
     "spellingSkills": ["الهمزة المتوسطة على الواو", "المد بالواو"],
     "audio": "audio/words/W012.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ؤو",
+    "ruleHint": "تُكتب الهمزة المتوسطة على الواو (ؤ) لأنها مضمومة وما قبلها ساكن.",
+    "schemaVersion": 1
   },
   {
     "id": "W013",
@@ -166,7 +202,10 @@
     "category": "التقنية",
     "spellingSkills": ["المد بالألف", "المد بالواو"],
     "audio": "audio/words/W013.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "سو",
+    "ruleHint": "تجمع بين مدّ بالألف في (حَا) ومدّ بالواو بعد السين المضمومة في (سُو).",
+    "schemaVersion": 1
   },
   {
     "id": "W014",
@@ -179,7 +218,10 @@
     "category": "الاكتشاف",
     "spellingSkills": ["السكون", "التراكيب المقطعية"],
     "audio": "audio/words/W014.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "كت",
+    "ruleHint": "انتبه للسكون على حرف الكاف (مُكْـ) ثم الفتحة على التاء والكسرة تحت الشين.",
+    "schemaVersion": 1
   },
   {
     "id": "W015",
@@ -192,7 +234,10 @@
     "category": "الاكتشاف",
     "spellingSkills": ["المد بالألف", "التاء المربوطة"],
     "audio": "audio/words/W015.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "غا",
+    "ruleHint": "فيها مدّ بالألف بعد الغين المفتوحة (غَا) وتنتهي بتاء مربوطة (ة).",
+    "schemaVersion": 1
   },
   {
     "id": "W016",
@@ -205,7 +250,10 @@
     "category": "الحياة اليومية",
     "spellingSkills": ["الهمزة المتوسطة على الألف", "التاء المربوطة"],
     "audio": "audio/words/W016.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "أ",
+    "ruleHint": "تُكتب الهمزة المتوسطة على الألف (أ) لأنها مفتوحة وما قبلها مفتوح.",
+    "schemaVersion": 1
   },
   {
     "id": "W017",
@@ -218,7 +266,10 @@
     "category": "الأخلاق",
     "spellingSkills": ["همزة الوصل", "الهمزة المتوسطة على نبرة", "المد بالألف"],
     "audio": "audio/words/W017.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ئ",
+    "ruleHint": "تبدأ بهمزة وصل بلا همزة فوق الألف، وتُكتب الهمزة المتوسطة على نبرة لأن ما قبلها مكسور.",
+    "schemaVersion": 1
   },
   {
     "id": "W018",
@@ -231,7 +282,10 @@
     "category": "الأخلاق",
     "spellingSkills": ["الهمزة المتوسطة على نبرة", "المد بالألف"],
     "audio": "audio/words/W018.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ئ",
+    "ruleHint": "تُكتب الهمزة المتوسطة على نبرة (ئ) لأنها مكسورة بعد ألف مدّ.",
+    "schemaVersion": 1
   },
   {
     "id": "W019",
@@ -244,7 +298,10 @@
     "category": "التعلم",
     "spellingSkills": ["الهمزة المتوسطة على نبرة", "التاء المربوطة"],
     "audio": "audio/words/W019.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "يئ",
+    "ruleHint": "تُكتب الهمزة المتوسطة على نبرة (ئ) لأن ما قبلها ياء مكسورة.",
+    "schemaVersion": 1
   },
   {
     "id": "W020",
@@ -257,7 +314,10 @@
     "category": "الصفات",
     "spellingSkills": ["الهمزة المتطرفة على السطر بعد مد", "المد بالياء"],
     "audio": "audio/words/W020.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "يء",
+    "ruleHint": "تُكتب الهمزة المتطرفة على السطر (ء) لأنها جاءت بعد ياء مدّ ساكنة.",
+    "schemaVersion": 1
   },
   {
     "id": "W021",
@@ -270,7 +330,10 @@
     "category": "الأخلاق",
     "spellingSkills": ["الهمزة المتوسطة على الواو", "الشدة", "التاء المربوطة"],
     "audio": "audio/words/W021.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ؤو",
+    "ruleHint": "تُكتب الهمزة على الواو لأنها مضمومة بعد سكون، مع شدّة على الياء وتاء مربوطة في الآخر.",
+    "schemaVersion": 1
   },
   {
     "id": "W022",
@@ -283,7 +346,10 @@
     "category": "المشاعر",
     "spellingSkills": ["همزة الوصل", "الهمزة المتوسطة على نبرة", "السكون"],
     "audio": "audio/words/W022.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ئ",
+    "ruleHint": "تبدأ بهمزة وصل، وتُكتب الهمزة المتوسطة على نبرة لأنها ساكنة وما قبلها مكسور.",
+    "schemaVersion": 1
   },
   {
     "id": "W023",
@@ -296,7 +362,10 @@
     "category": "الاكتشاف",
     "spellingSkills": ["همزة الوصل", "المد بالألف", "التاء المفتوحة"],
     "audio": "audio/words/W023.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ات",
+    "ruleHint": "تبدأ بهمزة وصل وتنتهي بتاء مفتوحة (ت) لأنها جمع مؤنث سالم.",
+    "schemaVersion": 1
   },
   {
     "id": "W024",
@@ -309,6 +378,9 @@
     "category": "المجتمع",
     "spellingSkills": ["الهمزة المتوسطة على الواو", "الشدة", "التاء المفتوحة"],
     "audio": "audio/words/W024.mp3",
-    "reviewEligible": true
+    "reviewEligible": true,
+    "highlightPart": "ؤ",
+    "ruleHint": "تُكتب الهمزة على الواو لأنها مفتوحة بعد ضمّ، مع شدّة على السين وتاء مفتوحة في النهاية.",
+    "schemaVersion": 1
   }
 ]

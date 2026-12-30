@@ -27,8 +27,10 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
@@ -55,20 +57,26 @@ import com.example.data.model.ArabicNumberFormatter
 import com.example.data.model.StageStatus
 import com.example.data.model.StageType
 import com.example.data.model.UnitStatus
+import com.example.data.repository.CustomUnitUi
 import com.example.data.repository.StageProgressUi
 import com.example.data.repository.UnitProgressUi
+import com.example.ui.ArabicLabels
 import com.example.ui.components.JourneyProgressStrip
 import com.example.ui.components.NumberCircleBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.unitAccentFor
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.MeadowSuccessContainer
+import com.example.ui.theme.SkyIndigo
+import com.example.ui.theme.SkyIndigoContainer
 import com.example.ui.theme.StarGold
 
 @Composable
 fun UnitsScreen(
     units: List<UnitProgressUi>,
+    customUnits: List<CustomUnitUi>,
     onOpenUnit: (String) -> Unit,
+    onStartCustomUnit: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -104,7 +112,140 @@ fun UnitsScreen(
                 )
             }
 
+            if (customUnits.isNotEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.custom_units_section_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                items(customUnits, key = { it.unitId }) { customUnit ->
+                    CustomUnitFullCard(
+                        customUnit = customUnit,
+                        onStart = { onStartCustomUnit(customUnit.unitId) }
+                    )
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun CustomUnitFullCard(
+    customUnit: CustomUnitUi,
+    onStart: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, SkyIndigo.copy(alpha = 0.45f)),
+        tonalElevation = 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .clickable(onClick = onStart)
+            .testTag("custom_unit_card_${customUnit.unitId}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(SkyIndigo),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.School,
+                            contentDescription = null,
+                            tint = Color.White
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = customUnit.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.custom_unit_words_count_format,
+                                ArabicNumberFormatter.format(customUnit.words.size)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                StatusPill(
+                    text = stringResource(R.string.custom_unit_badge),
+                    containerColor = SkyIndigoContainer,
+                    contentColor = SkyIndigo
+                )
+            }
+
+            if (customUnit.recordedAudioCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = MeadowSuccess,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${ArabicNumberFormatter.format(customUnit.recordedAudioCount)} كلمة مسجَّلة بصوت ولي الأمر",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF0A472A)
+                    )
+                }
+            }
+
+            Button(
+                onClick = onStart,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SkyIndigo,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("start_custom_unit_button_${customUnit.unitId}")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.custom_unit_start_practice),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -198,7 +339,10 @@ private fun UnitFullCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StatusPill(
-                    text = unitProgress.unit.difficultyLabel,
+                    text = ArabicLabels.difficultyWithTitle(
+                        unitProgress.unit.difficultyLabel,
+                        unitProgress.unit.difficultyLevel
+                    ),
                     containerColor = palette.softContainer,
                     contentColor = palette.onSoftContainer
                 )
@@ -328,7 +472,10 @@ fun UnitDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         StatusPill(
-                            text = unitProgress.unit.difficultyLabel,
+                            text = ArabicLabels.difficultyWithTitle(
+                                unitProgress.unit.difficultyLabel,
+                                unitProgress.unit.difficultyLevel
+                            ),
                             containerColor = Color.White.copy(alpha = 0.85f),
                             contentColor = palette.onSoftContainer
                         )

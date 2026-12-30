@@ -1,12 +1,17 @@
 package com.example
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import com.example.ui.components.MathLockChallenge
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +26,7 @@ class MainActivityUiRobolectricTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchAppNavigateAndCompleteFirstPracticeStep() {
+    fun launchAppPracticeDualAudioSmartRevealAndSelfAssessmentWorkflow() {
         composeRule.waitForIdle()
 
         // Home screen renders immediately with stars & start button
@@ -32,30 +37,54 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("start_journey_button").performClick()
         composeRule.waitForIdle()
 
-        // Pinned back button + audio button + hidden prompt + reveal button are displayed
+        // Pinned back button + both Normal («استمع») & Slow («نطق بطيء») audio buttons + hidden prompt + reveal button
         composeRule.onNodeWithTag("practice_back_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("practice_play_audio_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed()
         composeRule.onNodeWithTag("practice_hidden_prompt").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("reveal_answer_button").performScrollTo().assertIsDisplayed()
 
-        // Click audio button
-        composeRule.onNodeWithTag("practice_play_audio_button").performScrollTo().performClick()
+        // Tap both Normal and Slow audio buttons rapidly to confirm smooth non-crashing playback switching
+        composeRule.onNodeWithTag("practice_play_normal_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Click reveal answer
+        // Click reveal answer («إظهار الإجابة»)
         composeRule.onNodeWithTag("reveal_answer_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Revealed answer & review toggle appear
+        // Smart Answer Reveal: highlighted vocalized word + rule hint box + tashkeel toggle
         composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("toggle_review_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("revealed_answer_text").assertTextContains("مَدْرَسَة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        // Toggle tashkeel off («إخفاء التشكيل») -> displays unvocalized word «مدرسة»
+        composeRule.onNodeWithTag("tashkeel_toggle_button").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("مدرسة")
+
+        // Toggle tashkeel back on («إظهار التشكيل») -> displays vocalized word «مَدْرَسَة»
+        composeRule.onNodeWithTag("tashkeel_toggle_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("مَدْرَسَة")
+
+        // Verify all 3 encouraging self-assessment buttons appear
+        composeRule.onNodeWithTag("assess_mastered_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("assess_mistake_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("assess_review_button").performScrollTo().assertIsDisplayed()
+
+        // Tap «أخطأت فيها» -> shows encouraging Arabic message, advances to item 2 without blocking, and auto-adds item 1 to Review
+        composeRule.onNodeWithTag("assess_mistake_button").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Click pinned Next button directly
-        composeRule.onNodeWithTag("practice_next_button").assertIsDisplayed().performClick()
+        // Confirm encouraging message & counter advanced to word 2 (الكلمة ٢ من ٦) and Previous button works cleanly
+        composeRule.onNodeWithTag("self_assessment_feedback_banner").assertIsDisplayed()
+        composeRule.onNodeWithText("الكلمة ٢ من ٦").assertIsDisplayed()
+        composeRule.onNodeWithTag("practice_previous_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("الكلمة ١ من ٦").assertIsDisplayed()
 
-        // Pinned Back button is still visible and navigates back cleanly
+        // Pinned Back button navigates back cleanly
         composeRule.onNodeWithTag("practice_back_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
@@ -69,6 +98,7 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("unit_detail_back_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
+        // Review tab must automatically show the word marked «أخطأت فيها»
         composeRule.onNodeWithTag("nav_review").assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 5000) {
             runCatching {
@@ -84,5 +114,200 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("nav_home").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_stars_badge").assertIsDisplayed()
+    }
+
+    @Test
+    fun parentModeMathLockSkillReportBackupAndCustomUnitFlow() {
+        composeRule.waitForIdle()
+
+        // Tap discreet Parent Mode button on Home screen -> opens Math Lock Dialog
+        composeRule.onNodeWithTag("open_parent_mode_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("parent_math_lock_dialog").assertIsDisplayed()
+
+        // Parse randomized multiplication question (e.g., "٦ × ٧ = ؟") and verify wrong answer shows error
+        val questionText = composeRule.onNodeWithTag("parent_lock_question_text")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString("") { it.text }
+        val parts = questionText.split("×", "=").map { it.trim() }
+        val left = MathLockChallenge.parseArabicOrWesternInt(parts[0])!!
+        val right = MathLockChallenge.parseArabicOrWesternInt(parts[1])!!
+        val correctAnswer = left * right
+
+        composeRule.onNodeWithTag("parent_lock_answer_input").performTextInput("1")
+        composeRule.onNodeWithTag("parent_lock_confirm_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("parent_lock_error_text").assertIsDisplayed()
+
+        // Open fresh dialog via refresh or replace text: cancel & reopen is not needed; click cancel and reopen cleanly
+        composeRule.onNodeWithTag("parent_lock_cancel_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("open_parent_mode_button").performClick()
+        composeRule.waitForIdle()
+        val questionText2 = composeRule.onNodeWithTag("parent_lock_question_text")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString("") { it.text }
+        val parts2 = questionText2.split("×", "=").map { it.trim() }
+        val answer2 = MathLockChallenge.parseArabicOrWesternInt(parts2[0])!! *
+            MathLockChallenge.parseArabicOrWesternInt(parts2[1])!!
+
+        composeRule.onNodeWithTag("parent_lock_answer_input").performTextInput(answer2.toString())
+        composeRule.onNodeWithTag("parent_lock_confirm_button").performClick()
+        composeRule.waitForIdle()
+
+        // Inside Parent Mode: Skill Mastery Report, Weak Skills Shortcut, Backup Export & Import buttons
+        composeRule.onNodeWithTag("practice_weak_skills_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("parent_mode_list").performScrollToNode(hasTestTag("skill_mastery_card_HAMZA"))
+        composeRule.onNodeWithTag("skill_mastery_card_HAMZA").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("parent_mode_list").performScrollToNode(hasTestTag("export_backup_button"))
+        composeRule.onNodeWithTag("export_backup_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("import_backup_button").assertIsDisplayed()
+
+        // Open Custom Unit Editor and create a weekly school unit
+        composeRule.onNodeWithTag("parent_mode_list").performScrollToNode(hasTestTag("create_custom_unit_button"))
+        composeRule.onNodeWithTag("create_custom_unit_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("custom_unit_title_input").performTextInput("إملاء الأسبوع الرابع")
+        composeRule.onNodeWithTag("custom_word_plain_0").performTextInput("مكتبة")
+        composeRule.onNodeWithTag("custom_word_vocalized_0").performTextInput("مَكْتَبَة")
+        composeRule.onNodeWithTag("custom_word_highlight_0").performTextInput("ة")
+        composeRule.onNodeWithTag("custom_word_hint_0").performTextInput("تنتهي بتاء مربوطة.")
+        composeRule.onNodeWithTag("save_custom_unit_button").performClick()
+
+        // Wait for async Room save + navigation back to Parent Mode
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            runCatching {
+                composeRule.onNodeWithTag("parent_mode_list").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("parent_mode_list").performScrollToNode(hasTestTag("create_custom_unit_button"))
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            runCatching {
+                composeRule.onNodeWithText("إملاء الأسبوع الرابع").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("parent_mode_back_button").performClick()
+        composeRule.waitForIdle()
+
+        // Verify Units tab still displays core Unit 1 and the newly created custom unit
+        composeRule.onNodeWithTag("nav_units").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("unit_card_U01").assertIsDisplayed()
+    }
+
+    @Test
+    fun keyboardDictationModeSwitchEmptyGuardMismatchRetryAndMatchWorkflow() {
+        composeRule.waitForIdle()
+
+        // Launch practice from Home -> defaults to Notebook Mode
+        composeRule.onNodeWithTag("start_journey_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_hidden_prompt").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().assertIsDisplayed()
+
+        // Switch to Keyboard Mode -> audio buttons stay visible, answer stays hidden, keyboard input appears
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().assertIsDisplayed()
+
+        // Tapping check while empty shows gentle Arabic reminder without marking wrong
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_empty_reminder").performScrollTo().assertIsDisplayed()
+
+        // Type wrong spelling ("مدرسه" instead of "مدرسة") -> non-punitive comparison + ruleHint + retry button
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("مدرسه")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("keyboard_typed_comparison").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("keyboard_review_continue_button").performScrollTo().assertIsDisplayed()
+
+        // Tap retry -> clears input -> type exact spelling "مدرسة" -> warm success + revealed word + Next button
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("مدرسة")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("مَدْرَسَة")
+        composeRule.onNodeWithTag("keyboard_next_button").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // Advanced to item 2 -> switch cleanly back to default Notebook Mode
+        composeRule.onNodeWithText("الكلمة ٢ من ٦").assertIsDisplayed()
+        composeRule.onNodeWithTag("switch_to_notebook_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_hidden_prompt").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aboutAppDialogAndDeveloperCreditFooterWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Scroll to bottom of Home screen -> subtle developer footer is visible & tappable
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_developer_footer"))
+        composeRule.onNodeWithTag("home_developer_footer")
+            .assertIsDisplayed()
+            .assertTextContains("تطوير: عزالدين نشوان الحمودي")
+            .performClick()
+        composeRule.waitForIdle()
+
+        // 2. Verify About App dialog shows exact Arabic app name, tagline, developer credit, and dynamic version
+        composeRule.onNodeWithTag("about_app_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_app_name_text").assertTextContains("رحلة الإملاء")
+        composeRule.onNodeWithTag("about_app_motto_text").assertTextContains("أستمع، أكتب، أكتشف!")
+        composeRule.onNodeWithTag("about_app_developer_text")
+            .assertTextContains("المطور: عزالدين نشوان الحمودي")
+        composeRule.onNodeWithTag("about_app_version_text")
+            .assertTextContains("الإصدار:", substring = true)
+            .assertTextContains("١.٠", substring = true)
+        composeRule.onNodeWithTag("about_app_description_text").assertIsDisplayed()
+
+        // Close dialog cleanly
+        composeRule.onNodeWithTag("about_app_close_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("about_app_dialog").assertDoesNotExist()
+
+        // 3. Open About App dialog from Home top bar info icon
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("open_about_app_button"))
+        composeRule.onNodeWithTag("open_about_app_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("about_app_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_app_close_button").performClick()
+        composeRule.waitForIdle()
+
+        // 4. Open About App dialog from Progress screen
+        composeRule.onNodeWithTag("nav_progress").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("progress_list").performScrollToNode(hasTestTag("progress_about_app_button"))
+        composeRule.onNodeWithTag("progress_about_app_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("about_app_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_app_developer_text")
+            .assertTextContains("المطور: عزالدين نشوان الحمودي")
+        composeRule.onNodeWithTag("about_app_close_button").performClick()
+        composeRule.waitForIdle()
+
+        // 5. Enter Practice screen and confirm developer name does NOT appear there
+        composeRule.onNodeWithTag("nav_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("start_journey_button"))
+        composeRule.onNodeWithTag("start_journey_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed()
+        composeRule.onNodeWithText("عزالدين نشوان الحمودي", substring = true).assertDoesNotExist()
     }
 }

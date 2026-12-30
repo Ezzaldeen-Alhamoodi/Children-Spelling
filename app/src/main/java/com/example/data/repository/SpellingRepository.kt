@@ -1,15 +1,22 @@
 package com.example.data.repository
 
+import com.example.data.backup.BackupRestoreMode
+import com.example.data.backup.BackupStorageCoordinator
+import com.example.data.backup.SpellingBackupPayload
 import com.example.data.local.CurriculumLoader
 import com.example.data.local.db.AchievementEntity
 import com.example.data.local.db.CompletedStageEntity
+import com.example.data.local.db.CustomUnitEntity
+import com.example.data.local.db.CustomWordEntity
 import com.example.data.local.db.JourneyMetaEntity
 import com.example.data.local.db.PracticedItemEntity
 import com.example.data.local.db.ProgressDao
 import com.example.data.local.db.ReviewItemEntity
 import com.example.data.model.CurriculumData
+import com.example.data.model.PracticeInputMode
 import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
+import com.example.data.model.SelfAssessmentStatus
 import com.example.data.model.SentenceItem
 import com.example.data.model.StageInfo
 import com.example.data.model.StageStatus
@@ -19,6 +26,7 @@ import com.example.data.model.UnitStatus
 import com.example.data.model.WordItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import java.util.UUID
 
 data class StageProgressUi(
     val stage: StageInfo,
@@ -38,6 +46,26 @@ data class UnitProgressUi(
         get() = if (totalStagesCount == 0) 0f else completedStagesCount.toFloat() / totalStagesCount.toFloat()
 }
 
+data class CustomWordDraft(
+    val wordId: String = "CW_${UUID.randomUUID().toString().take(8)}",
+    val word: String = "",
+    val displayWord: String = "",
+    val ruleHint: String = "",
+    val highlightPart: String = "",
+    val customAudioPath: String? = null
+)
+
+data class CustomUnitUi(
+    val unitId: String,
+    val title: String,
+    val createdAt: Long,
+    val words: List<CustomWordEntity>,
+    val practicedWordsCount: Int = 0
+) {
+    val recordedAudioCount: Int
+        get() = words.count { !it.customAudioPath.isNullOrBlank() }
+}
+
 data class ReviewEntryUi(
     val item: PracticeItem,
     val addedAt: Long
@@ -53,6 +81,8 @@ data class AchievementUi(
 
 data class JourneyOverviewUi(
     val units: List<UnitProgressUi>,
+    val customUnits: List<CustomUnitUi> = emptyList(),
+    val skillMasteries: List<SkillMasteryUi> = emptyList(),
     val totalStars: Int,
     val completedUnitsCount: Int,
     val totalUnitsCount: Int,
@@ -100,10 +130,19 @@ data class StageCompletionResult(
     val nextUnitId: String?
 )
 
+private data class CoreProgressSnapshot(
+    val completedStages: List<CompletedStageEntity>,
+    val practicedItems: List<PracticedItemEntity>,
+    val reviewItems: List<ReviewItemEntity>,
+    val journeyMeta: JourneyMetaEntity?,
+    val unlockedAchievements: List<AchievementEntity>
+)
+
 class SpellingRepository(
     private val curriculumLoader: CurriculumLoader,
     private val progressDao: ProgressDao
 ) {
+    private val backupCoordinator = BackupStorageCoordinator(progressDao)
 
     fun getCurriculum(): CurriculumData = curriculumLoader.loadCurriculum()
 
@@ -150,8 +189,15 @@ class SpellingRepository(
                 )
             }
         }
+        val initialMasteries = SkillMasteryCalculator.calculate(
+            curriculum = curriculum,
+            practicedItems = emptyList(),
+            reviewItemIds = emptySet()
+        )
         return JourneyOverviewUi(
             units = unitProgressList,
+            customUnits = emptyList(),
+            skillMasteries = initialMasteries,
             totalStars = 0,
             completedUnitsCount = 0,
             totalUnitsCount = curriculum.units.size,
@@ -174,14 +220,36 @@ class SpellingRepository(
         val curriculum = getCurriculum()
         val wordsById = curriculum.words.associateBy { it.id }
         val sentencesById = curriculum.sentences.associateBy { it.id }
+        val coreWordIds = wordsById.keys
+        val coreSentenceIds = sentencesById.keys
 
-        return combine(
+        val coreFlow = combine(
             progressDao.observeCompletedStages(),
             progressDao.observePracticedItems(),
             progressDao.observeReviewItems(),
             progressDao.observeJourneyMeta(),
             progressDao.observeAchievements()
         ) { completedStages, practicedItems, reviewItems, journeyMeta, unlockedAchievements ->
+            CoreProgressSnapshot(
+                completedStages = completedStages,
+                practicedItems = practicedItems,
+                reviewItems = reviewItems,
+                journeyMeta = journeyMeta,
+                unlockedAchievements = unlockedAchievements
+            )
+        }
+
+        return combine(
+            coreFlow,
+            progressDao.observeCustomUnits(),
+            progressDao.observeAllCustomWords()
+        ) { core, customUnitEntities, customWordEntities ->
+            val completedStages = core.completedStages
+            val practicedItems = core.practicedItems
+            val reviewItems = core.reviewItems
+            val journeyMeta = core.journeyMeta
+            val unlockedAchievements = core.unlockedAchievements
+
             val completedStageIds = completedStages.map { it.stageId }.toSet()
             val practicedItemIds = practicedItems.map { it.itemId }.toSet()
             val reviewIdSet = reviewItems.map { it.itemId }.toSet()
@@ -244,9 +312,24 @@ class SpellingRepository(
                 previousUnitCompleted = isUnitCompleted
             }
 
+            val customWordsByUnit = customWordEntities.groupBy { it.unitId }
+            val customWordsById = customWordEntities.associateBy { it.wordId }
+            val customUnitsUi = customUnitEntities.map { entity ->
+                val unitWords = customWordsByUnit[entity.unitId].orEmpty()
+                CustomUnitUi(
+                    unitId = entity.unitId,
+                    title = entity.title,
+                    createdAt = entity.createdAt,
+                    words = unitWords,
+                    practicedWordsCount = unitWords.count { it.wordId in practicedItemIds }
+                )
+            }
+
             val reviewEntries = reviewItems.mapNotNull { entity ->
                 val practiceItem = when (entity.itemType) {
-                    PracticeItemType.WORD.name -> wordsById[entity.itemId]?.toPracticeItem()
+                    PracticeItemType.WORD.name ->
+                        wordsById[entity.itemId]?.toPracticeItem()
+                            ?: customWordsById[entity.itemId]?.toPracticeItem()
                     PracticeItemType.SENTENCE.name -> sentencesById[entity.itemId]?.toPracticeItem()
                     else -> null
                 }
@@ -278,12 +361,20 @@ class SpellingRepository(
                 }
             }
 
-            val practicedWordsCount = practicedItems.count { it.itemType == PracticeItemType.WORD.name }
-            val practicedSentencesCount = practicedItems.count { it.itemType == PracticeItemType.SENTENCE.name }
+            val skillMasteries = SkillMasteryCalculator.calculate(
+                curriculum = curriculum,
+                practicedItems = practicedItems,
+                reviewItemIds = reviewIdSet
+            )
+
+            val practicedWordsCount = practicedItems.count { it.itemId in coreWordIds }
+            val practicedSentencesCount = practicedItems.count { it.itemId in coreSentenceIds }
             val totalStages = curriculum.units.sumOf { it.stages.size }
 
             JourneyOverviewUi(
                 units = unitProgressList,
+                customUnits = customUnitsUi,
+                skillMasteries = skillMasteries,
                 totalStars = journeyMeta?.totalStars ?: completedStages.sumOf { it.starsAwarded },
                 completedUnitsCount = unitProgressList.count { it.status == UnitStatus.COMPLETED },
                 totalUnitsCount = curriculum.units.size,
@@ -311,22 +402,105 @@ class SpellingRepository(
         return buildItemsForStage(curriculum, unit, stage, reviewIds)
     }
 
+    suspend fun getPracticeItemsForCustomUnit(unitId: String): Pair<CustomUnitEntity, List<PracticeItem>>? {
+        val unit = progressDao.getCustomUnit(unitId) ?: return null
+        val words = progressDao.getCustomWordsForUnit(unitId)
+        return unit to words.map { it.toPracticeItem() }
+    }
+
+    suspend fun getPracticeItemsForSkill(skillKey: String): Pair<String, List<PracticeItem>>? {
+        val curriculum = getCurriculum()
+        val practiced = progressDao.getPracticedItemsSnapshot()
+        val reviewIds = progressDao.getReviewItemsSnapshot().map { it.itemId }.toSet()
+        val mastery = SkillMasteryCalculator.calculate(curriculum, practiced, reviewIds)
+            .find { it.skillKey == skillKey } ?: return null
+        val items = resolveItemsByIds(curriculum, mastery.practiceItemIds)
+        return mastery.arabicTitle to items
+    }
+
+    suspend fun getWeakSkillsPracticeItems(): List<PracticeItem> {
+        val curriculum = getCurriculum()
+        val practiced = progressDao.getPracticedItemsSnapshot()
+        val reviewIds = progressDao.getReviewItemsSnapshot().map { it.itemId }.toSet()
+        val masteries = SkillMasteryCalculator.calculate(curriculum, practiced, reviewIds)
+        val weakIds = masteries
+            .filter { it.isWeak }
+            .flatMap { it.practiceItemIds }
+            .distinct()
+            .ifEmpty { masteries.flatMap { it.practiceItemIds }.distinct() }
+            .take(10)
+        return resolveItemsByIds(curriculum, weakIds)
+    }
+
+    suspend fun saveCustomUnit(
+        existingUnitId: String?,
+        title: String,
+        drafts: List<CustomWordDraft>
+    ): String {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty()) { "عنوان الوحدة المخصصة مطلوب" }
+        val validDrafts = drafts.filter { it.word.trim().isNotEmpty() }
+        require(validDrafts.isNotEmpty()) { "يجب إضافة كلمة واحدة على الأقل" }
+
+        val unitId = existingUnitId?.takeIf { it.isNotBlank() }
+            ?: "CU_${UUID.randomUUID().toString().take(8)}"
+        val existingCreatedAt = existingUnitId?.let { progressDao.getCustomUnit(it)?.createdAt }
+        val now = System.currentTimeMillis()
+        val unitEntity = CustomUnitEntity(
+            unitId = unitId,
+            title = cleanTitle,
+            createdAt = existingCreatedAt ?: now
+        )
+        val wordEntities = validDrafts.mapIndexed { index, draft ->
+            val plainWord = draft.word.trim()
+            val vocalizedWord = draft.displayWord.trim().ifBlank { plainWord }
+            CustomWordEntity(
+                wordId = draft.wordId.ifBlank { "CW_${UUID.randomUUID().toString().take(8)}" },
+                unitId = unitId,
+                word = plainWord,
+                displayWord = vocalizedWord,
+                ruleHint = draft.ruleHint.trim().takeIf { it.isNotBlank() },
+                highlightPart = draft.highlightPart.trim().takeIf { it.isNotBlank() },
+                customAudioPath = draft.customAudioPath?.takeIf { it.isNotBlank() },
+                sortOrder = index,
+                createdAt = now + index
+            )
+        }
+        progressDao.saveCustomUnitWithWords(unitEntity, wordEntities)
+        return unitId
+    }
+
+    suspend fun deleteCustomUnit(unitId: String): List<String> {
+        val audioPaths = progressDao.getCustomWordsForUnit(unitId)
+            .mapNotNull { it.customAudioPath }
+            .filter { it.isNotBlank() }
+        progressDao.deleteCustomUnitCascade(unitId)
+        return audioPaths
+    }
+
     suspend fun getReviewPracticeItems(filterType: PracticeItemType? = null): List<PracticeItem> {
         val curriculum = getCurriculum()
         val wordsById = curriculum.words.associateBy { it.id }
         val sentencesById = curriculum.sentences.associateBy { it.id }
+        val customWordsById = progressDao.getAllCustomWordsSnapshot().associateBy { it.wordId }
         val reviewItems = progressDao.getReviewItemsSnapshot()
         return reviewItems.mapNotNull { entity ->
             if (filterType != null && entity.itemType != filterType.name) return@mapNotNull null
             when (entity.itemType) {
-                PracticeItemType.WORD.name -> wordsById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
+                PracticeItemType.WORD.name ->
+                    wordsById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
+                        ?: customWordsById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
                 PracticeItemType.SENTENCE.name -> sentencesById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
                 else -> null
             }
         }
     }
 
-    suspend fun markItemPracticed(item: PracticeItem) {
+    suspend fun markItemPracticed(
+        item: PracticeItem,
+        assessmentStatus: SelfAssessmentStatus = SelfAssessmentStatus.MASTERED,
+        practiceMode: PracticeInputMode = PracticeInputMode.NOTEBOOK
+    ) {
         val existing = progressDao.getPracticedItem(item.id)
         progressDao.upsertPracticedItem(
             PracticedItemEntity(
@@ -335,17 +509,37 @@ class SpellingRepository(
                 unitId = item.unitId,
                 stageId = item.stageId,
                 practicedCount = (existing?.practicedCount ?: 0) + 1,
-                lastPracticedAt = System.currentTimeMillis()
+                lastPracticedAt = System.currentTimeMillis(),
+                assessmentStatus = assessmentStatus.name,
+                lastPracticeMode = practiceMode.name
             )
         )
         val currentMeta = progressDao.getJourneyMeta() ?: JourneyMetaEntity()
+        val isCoreUnit = !item.unitId.startsWith(CUSTOM_UNIT_PREFIX) && item.unitId != "REVIEW" && item.unitId != "SKILL"
         progressDao.upsertJourneyMeta(
             currentMeta.copy(
-                lastUnitId = item.unitId,
-                lastStageId = item.stageId,
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
+                lastUnitId = if (isCoreUnit) item.unitId else currentMeta.lastUnitId,
+                lastStageId = if (isCoreUnit) item.stageId else currentMeta.lastStageId,
                 updatedAt = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun recordSelfAssessment(
+        item: PracticeItem,
+        status: SelfAssessmentStatus,
+        practiceMode: PracticeInputMode = PracticeInputMode.NOTEBOOK
+    ) {
+        markItemPracticed(item = item, assessmentStatus = status, practiceMode = practiceMode)
+        if (status == SelfAssessmentStatus.MISTAKE || status == SelfAssessmentStatus.NEEDS_REVIEW) {
+            progressDao.upsertReviewItem(
+                ReviewItemEntity(
+                    itemId = item.id,
+                    itemType = item.type.name
+                )
+            )
+        }
     }
 
     suspend fun toggleReviewItem(item: PracticeItem): Boolean {
@@ -390,7 +584,6 @@ class SpellingRepository(
         val currentMeta = progressDao.getJourneyMeta() ?: JourneyMetaEntity()
         val newTotalStars = currentMeta.totalStars + if (starAwarded) 1 else 0
 
-        // Unlock first-step achievement on any first stage completion
         if (progressDao.getAchievement(ACHIEVEMENT_FIRST_STEP) == null) {
             progressDao.upsertAchievement(
                 AchievementEntity(
@@ -439,6 +632,7 @@ class SpellingRepository(
 
         progressDao.upsertJourneyMeta(
             currentMeta.copy(
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
                 lastUnitId = updatedUnitId,
                 lastStageId = updatedStageId,
                 totalStars = newTotalStars,
@@ -457,8 +651,28 @@ class SpellingRepository(
         )
     }
 
+    suspend fun exportBackupPayload(): SpellingBackupPayload = backupCoordinator.exportPayload()
+
+    suspend fun restoreBackupPayload(payload: SpellingBackupPayload, mode: BackupRestoreMode) {
+        backupCoordinator.restorePayload(payload, mode)
+    }
+
     suspend fun resetAllProgress() {
         progressDao.resetAllProgress()
+        progressDao.upsertJourneyMeta(
+            JourneyMetaEntity(
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION
+            )
+        )
+    }
+
+    private fun resolveItemsByIds(curriculum: CurriculumData, ids: List<String>): List<PracticeItem> {
+        val wordsById = curriculum.words.associateBy { it.id }
+        val sentencesById = curriculum.sentences.associateBy { it.id }
+        return ids.mapNotNull { id ->
+            wordsById[id]?.toPracticeItem(isRecycledReview = true)
+                ?: sentencesById[id]?.toPracticeItem(isRecycledReview = true)
+        }
     }
 
     private fun buildItemsForStage(
@@ -485,7 +699,6 @@ class SpellingRepository(
                 val addedIds = mutableSetOf<String>()
                 val wordsById = curriculum.words.associateBy { it.id }
 
-                // 1. Prioritize flagged words from this unit or earlier units (up to 3)
                 val eligibleUnits = curriculum.units.filter { it.order <= unit.order }.map { it.id }.toSet()
                 val flaggedWords = curriculum.words
                     .filter { it.id in flaggedReviewIds && it.unitId in eligibleUnits }
@@ -496,7 +709,6 @@ class SpellingRepository(
                     }
                 }
 
-                // 2. Include curated recycled words from this and previous units
                 for (wordId in stage.recycledWordIds) {
                     val word = wordsById[wordId] ?: continue
                     if (addedIds.add(word.id)) {
@@ -504,7 +716,6 @@ class SpellingRepository(
                     }
                 }
 
-                // 3. Include Stage 4 consolidation sentences
                 val reviewSentences = curriculum.sentences
                     .filter { it.unitId == unit.id && it.stageId == stage.id }
                 for (s in reviewSentences) {
@@ -529,7 +740,9 @@ class SpellingRepository(
         spellingSkills = spellingSkills,
         difficultyLabel = difficultyLabel,
         category = category,
-        isRecycledReview = isRecycledReview
+        isRecycledReview = isRecycledReview,
+        ruleHint = ruleHint,
+        highlightPart = highlightPart
     )
 
     private fun SentenceItem.toPracticeItem(isRecycledReview: Boolean = false): PracticeItem = PracticeItem(
@@ -543,10 +756,29 @@ class SpellingRepository(
         spellingSkills = spellingSkills,
         knownWords = knownWords,
         newWords = newWords,
-        isRecycledReview = isRecycledReview
+        isRecycledReview = isRecycledReview,
+        ruleHint = ruleHint,
+        highlightPart = highlightPart
+    )
+
+    private fun CustomWordEntity.toPracticeItem(isRecycledReview: Boolean = false): PracticeItem = PracticeItem(
+        id = wordId,
+        type = PracticeItemType.WORD,
+        plainText = word,
+        displayText = displayWord.ifBlank { word },
+        unitId = unitId,
+        stageId = "${unitId}_CUSTOM",
+        audioPath = customAudioPath.orEmpty(),
+        spellingSkills = emptyList(),
+        difficultyLabel = "",
+        category = "وحدة مخصصة",
+        isRecycledReview = isRecycledReview,
+        ruleHint = ruleHint,
+        highlightPart = highlightPart
     )
 
     companion object {
         const val ACHIEVEMENT_FIRST_STEP = "ACH_FIRST_STEP"
+        const val CUSTOM_UNIT_PREFIX = "CU_"
     }
 }

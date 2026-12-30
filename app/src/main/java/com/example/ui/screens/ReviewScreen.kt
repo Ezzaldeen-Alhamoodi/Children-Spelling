@@ -52,6 +52,7 @@ import com.example.data.model.ArabicNumberFormatter
 import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
 import com.example.data.repository.ReviewEntryUi
+import com.example.ui.ArabicLabels
 import com.example.ui.components.BundledIllustration
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MeadowSuccess
@@ -228,7 +229,7 @@ private fun ReviewItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StatusPill(
-                    text = if (item.type == PracticeItemType.WORD) "كلمة" else "جملة",
+                    text = ArabicLabels.reviewItemShortType(item.type),
                     containerColor = if (item.type == PracticeItemType.WORD) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
