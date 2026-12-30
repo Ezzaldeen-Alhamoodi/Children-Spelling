@@ -1,0 +1,6 @@
+{
+  "name": "رحلة الإملاء",
+  "description": "تطبيق تعليمي عربي متكامل لتحسين الإملاء والكتابة الصحيحة للأطفال عبر مسار تعليمي متدرج يعمل دون إنترنت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

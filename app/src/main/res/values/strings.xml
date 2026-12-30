@@ -1,0 +1,118 @@
+<resources>
+    <string name="app_name">رحلة الإملاء</string>
+    <string name="app_motto">أستمع، أكتب، أكتشف!</string>
+    <string name="app_subtitle">منهج تفاعلي متدرج للإملاء العربي</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_units">الوحدات</string>
+    <string name="nav_review">المراجعة</string>
+    <string name="nav_progress">تقدمي</string>
+
+    <!-- Home Screen -->
+    <string name="home_start_journey">ابدأ رحلتك</string>
+    <string name="home_continue_journey">واصل رحلتك</string>
+    <string name="home_stars_label">النجوم</string>
+    <string name="home_overall_progress">تقدم الرحلة</string>
+    <string name="home_current_unit_title">آخر وحدة وصلت إليها</string>
+    <string name="home_available_units_title">الوحدات التعليمية</string>
+    <string name="home_view_all_units">عرض جميع الوحدات</string>
+    <string name="home_offline_badge">يعمل دون إنترنت</string>
+    <string name="home_hero_description">استمع جيداً، اكتب في دفترك المدرسي، ثم اكتشف الإجابة الصحيحة!</string>
+
+    <!-- Units Screen -->
+    <string name="units_screen_title">الوحدات التعليمية</string>
+    <string name="units_screen_subtitle">مسار مترابط ينتقل بك من الكلمات إلى الجمل بثقة</string>
+    <string name="unit_status_available">متاحة</string>
+    <string name="unit_status_in_progress">قيد التقدم</string>
+    <string name="unit_status_completed">مكتملة</string>
+    <string name="unit_status_locked">تُفتح بعد الوحدة السابقة</string>
+    <string name="unit_stages_count_format">%1$s مراحل</string>
+    <string name="unit_completed_stages_format">أنجزت %1$s من %2$s مراحل</string>
+    <string name="unit_enter_button">افتح الوحدة</string>
+    <string name="unit_revisit_button">مراجعة الوحدة</string>
+    <string name="unit_locked_hint">أكمل الوحدة السابقة لتفتح هذه المغامرة</string>
+
+    <!-- Unit Detail & Stages -->
+    <string name="stage_locked_message">أكمل المرحلة السابقة لتفتح هذه المرحلة تلقائياً</string>
+    <string name="stage_start_button">ابدأ المرحلة</string>
+    <string name="stage_retry_button">أعد التدريب</string>
+    <string name="stage_status_completed">مكتملة</string>
+    <string name="stage_status_open">جاهزة للتدريب</string>
+    <string name="stage_status_locked">مغلقة مؤقتاً</string>
+    <string name="unit_path_title">مراحل الوحدة المترابطة</string>
+
+    <!-- Practice Screen -->
+    <string name="practice_listen_button">استمع للنطق</string>
+    <string name="practice_replay_button">إعادة الاستماع</string>
+    <string name="practice_slow_mode">نطق بطيء</string>
+    <string name="practice_normal_mode">نطق عادي</string>
+    <string name="practice_reveal_answer">إظهار الإجابة</string>
+    <string name="practice_hide_hint">استمع جيداً، واكتب في دفترك المدرسي قبل إظهار الإجابة</string>
+    <string name="practice_sentence_hint">استمع إلى الجملة كاملة، واكتبها في دفترك، ثم اضغط على «إظهار الإجابة»</string>
+    <string name="practice_need_review_word">أحتاج إلى مراجعة هذه الكلمة</string>
+    <string name="practice_need_review_sentence">أحتاج إلى مراجعة هذه الجملة</string>
+    <string name="practice_added_to_review">مضافة إلى قائمة المراجعة</string>
+    <string name="practice_previous">السابق</string>
+    <string name="practice_next">التالي</string>
+    <string name="practice_finish_stage">إنهاء المرحلة</string>
+    <string name="practice_finish_review">إنهاء المراجعة</string>
+    <string name="practice_word_counter_format">الكلمة %1$s من %2$s</string>
+    <string name="practice_sentence_counter_format">الجملة %1$s من %2$s</string>
+    <string name="practice_item_counter_format">التدريب %1$s من %2$s</string>
+    <string name="practice_spelling_skills_title">المهارات الإملائية:</string>
+    <string name="practice_new_words_title">كلمات جديدة في هذه الجملة:</string>
+    <string name="practice_audio_playing">جارٍ النطق الآن…</string>
+    <string name="practice_audio_error_title">تعذر تشغيل الصوت حالياً</string>
+    <string name="practice_audio_error_retry">إعادة المحاولة</string>
+    <string name="practice_back_description">العودة</string>
+
+    <!-- Stage Completion -->
+    <string name="completion_stage_title">أحسنت يا بطل!</string>
+    <string name="completion_stage_subtitle">لقد أكملت هذه المرحلة بنجاح وحصلت على نجمة جديدة</string>
+    <string name="completion_unit_badge_unlocked">فتحت وسام الوحدة وأصبحت الوحدة التالية جاهزة!</string>
+    <string name="completion_next_stage_button">المرحلة التالية</string>
+    <string name="completion_next_unit_button">انتقل إلى الوحدة التالية</string>
+    <string name="completion_back_to_unit">العودة إلى الوحدة</string>
+    <string name="completion_back_to_review">العودة إلى المراجعة</string>
+    <string name="completion_star_awarded">نجمة جديدة!</string>
+
+    <!-- Review Screen -->
+    <string name="review_screen_title">قائمة المراجعة</string>
+    <string name="review_screen_subtitle">الكلمات والجمل التي اخترت التدرب عليها مجدداً</string>
+    <string name="review_start_practice">تدرّب على قائمة المراجعة</string>
+    <string name="review_filter_all">الكل</string>
+    <string name="review_filter_words">الكلمات</string>
+    <string name="review_filter_sentences">الجمل</string>
+    <string name="review_mastered_button">أتقنتها</string>
+    <string name="review_listen_description">استمع إلى العنصر</string>
+    <string name="review_empty_title">قائمة المراجعة فارغة حالياً!</string>
+    <string name="review_empty_message">أحسنت! عندما تصادف كلمة أو جملة صعبة أثناء التدريب، اضغط على «أحتاج إلى مراجعة هذه الكلمة» لتجدها هنا دائماً.</string>
+    <string name="review_go_to_units">استكشف الوحدات</string>
+    <string name="review_practice_title">تدريب المراجعة الخاصة</string>
+
+    <!-- Progress Screen -->
+    <string name="progress_screen_title">تقدمي وإنجازاتي</string>
+    <string name="progress_screen_subtitle">تابع رحلتك في إتقان الإملاء العربي</string>
+    <string name="progress_stat_units">الوحدات المكتملة</string>
+    <string name="progress_stat_stages">المراحل المكتملة</string>
+    <string name="progress_stat_words">الكلمات المتدرَّب عليها</string>
+    <string name="progress_stat_sentences">الجمل المتدرَّب عليها</string>
+    <string name="progress_stat_stars">النجوم المكتسبة</string>
+    <string name="progress_stat_review">تحتاج إلى مراجعة</string>
+    <string name="progress_achievements_title">الأوسمة والإنجازات</string>
+    <string name="progress_units_breakdown_title">تقدم كل وحدة</string>
+    <string name="progress_reset_button">إعادة ضبط التقدم</string>
+    <string name="progress_reset_dialog_title">تأكيد إعادة الضبط</string>
+    <string name="progress_reset_dialog_message">هل أنت متأكد من رغبتك في إعادة ضبط التقدم؟ سيتم مسح النجوم والمراحل المكتملة وقائمة المراجعة والبدء من جديد.</string>
+    <string name="progress_reset_confirm">نعم، أعد الضبط</string>
+    <string name="progress_reset_cancel">إلغاء</string>
+    <string name="progress_reset_done">تمت إعادة ضبط التقدم بنجاح، هيا نبدأ رحلة جديدة!</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_illustration">رسم تعليمي لدفتر الإملاء والنجوم</string>
+    <string name="cd_trophy_illustration">كأس الإنجاز والنجوم</string>
+    <string name="cd_notebook_illustration">دفتر مدرسي وقلم للتدريب على الإملاء</string>
+    <string name="cd_star_icon">نجمة مكافأة</string>
+    <string name="cd_audio_icon">تشغيل الصوت</string>
+</resources>

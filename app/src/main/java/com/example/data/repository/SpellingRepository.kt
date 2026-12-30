@@ -1,0 +1,552 @@
+package com.example.data.repository
+
+import com.example.data.local.CurriculumLoader
+import com.example.data.local.db.AchievementEntity
+import com.example.data.local.db.CompletedStageEntity
+import com.example.data.local.db.JourneyMetaEntity
+import com.example.data.local.db.PracticedItemEntity
+import com.example.data.local.db.ProgressDao
+import com.example.data.local.db.ReviewItemEntity
+import com.example.data.model.CurriculumData
+import com.example.data.model.PracticeItem
+import com.example.data.model.PracticeItemType
+import com.example.data.model.SentenceItem
+import com.example.data.model.StageInfo
+import com.example.data.model.StageStatus
+import com.example.data.model.StageType
+import com.example.data.model.UnitInfo
+import com.example.data.model.UnitStatus
+import com.example.data.model.WordItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+data class StageProgressUi(
+    val stage: StageInfo,
+    val status: StageStatus,
+    val itemCount: Int,
+    val practicedItemCount: Int
+)
+
+data class UnitProgressUi(
+    val unit: UnitInfo,
+    val status: UnitStatus,
+    val stages: List<StageProgressUi>,
+    val completedStagesCount: Int,
+    val totalStagesCount: Int
+) {
+    val progressFraction: Float
+        get() = if (totalStagesCount == 0) 0f else completedStagesCount.toFloat() / totalStagesCount.toFloat()
+}
+
+data class ReviewEntryUi(
+    val item: PracticeItem,
+    val addedAt: Long
+)
+
+data class AchievementUi(
+    val id: String,
+    val title: String,
+    val description: String,
+    val unlocked: Boolean,
+    val unitOrder: Int
+)
+
+data class JourneyOverviewUi(
+    val units: List<UnitProgressUi>,
+    val totalStars: Int,
+    val completedUnitsCount: Int,
+    val totalUnitsCount: Int,
+    val completedStagesCount: Int,
+    val totalStagesCount: Int,
+    val practicedWordsCount: Int,
+    val totalWordsCount: Int,
+    val practicedSentencesCount: Int,
+    val totalSentencesCount: Int,
+    val reviewEntries: List<ReviewEntryUi>,
+    val reviewItemIds: Set<String>,
+    val achievements: List<AchievementUi>,
+    val lastUnitId: String,
+    val lastStageId: String,
+    val hasStartedJourney: Boolean
+) {
+    val overallProgressFraction: Float
+        get() = if (totalStagesCount == 0) 0f else completedStagesCount.toFloat() / totalStagesCount.toFloat()
+
+    val currentUnit: UnitProgressUi?
+        get() = units.find { it.unit.id == lastUnitId } ?: units.firstOrNull()
+
+    val nextRecommendedTarget: Pair<String, String>
+        get() {
+            for (unitUi in units) {
+                if (unitUi.status != UnitStatus.LOCKED) {
+                    val openStage = unitUi.stages.firstOrNull { it.status == StageStatus.AVAILABLE }
+                    if (openStage != null) {
+                        return unitUi.unit.id to openStage.stage.id
+                    }
+                }
+            }
+            val firstUnit = units.firstOrNull()
+            return (firstUnit?.unit?.id ?: "U01") to (firstUnit?.stages?.firstOrNull()?.stage?.id ?: "U01_S1")
+        }
+}
+
+data class StageCompletionResult(
+    val stageId: String,
+    val unitId: String,
+    val starAwarded: Boolean,
+    val unitCompleted: Boolean,
+    val unlockedAchievementTitle: String?,
+    val nextStageId: String?,
+    val nextUnitId: String?
+)
+
+class SpellingRepository(
+    private val curriculumLoader: CurriculumLoader,
+    private val progressDao: ProgressDao
+) {
+
+    fun getCurriculum(): CurriculumData = curriculumLoader.loadCurriculum()
+
+    fun buildInitialOverview(): JourneyOverviewUi {
+        val curriculum = getCurriculum()
+        val unitProgressList = curriculum.units.map { unit ->
+            val unitUnlocked = unit.order == 1
+            val stages = unit.stages.sortedBy { it.order }.map { stage ->
+                val items = buildItemsForStage(curriculum, unit, stage, emptySet())
+                StageProgressUi(
+                    stage = stage,
+                    status = if (unitUnlocked && stage.order == 1) StageStatus.AVAILABLE else StageStatus.LOCKED,
+                    itemCount = items.size,
+                    practicedItemCount = 0
+                )
+            }
+            UnitProgressUi(
+                unit = unit,
+                status = if (unitUnlocked) UnitStatus.AVAILABLE else UnitStatus.LOCKED,
+                stages = stages,
+                completedStagesCount = 0,
+                totalStagesCount = stages.size
+            )
+        }
+        val achievements = buildList {
+            add(
+                AchievementUi(
+                    id = ACHIEVEMENT_FIRST_STEP,
+                    title = "مستكشف الحروف",
+                    description = "أكملت أول مرحلة في رحلة الإملاء!",
+                    unlocked = false,
+                    unitOrder = 0
+                )
+            )
+            curriculum.units.forEach { unit ->
+                add(
+                    AchievementUi(
+                        id = "ACH_${unit.id}",
+                        title = unit.achievementTitle,
+                        description = unit.achievementDescription,
+                        unlocked = false,
+                        unitOrder = unit.order
+                    )
+                )
+            }
+        }
+        return JourneyOverviewUi(
+            units = unitProgressList,
+            totalStars = 0,
+            completedUnitsCount = 0,
+            totalUnitsCount = curriculum.units.size,
+            completedStagesCount = 0,
+            totalStagesCount = curriculum.units.sumOf { it.stages.size },
+            practicedWordsCount = 0,
+            totalWordsCount = curriculum.words.size,
+            practicedSentencesCount = 0,
+            totalSentencesCount = curriculum.sentences.size,
+            reviewEntries = emptyList(),
+            reviewItemIds = emptySet(),
+            achievements = achievements,
+            lastUnitId = curriculum.units.firstOrNull()?.id ?: "U01",
+            lastStageId = curriculum.units.firstOrNull()?.stages?.firstOrNull()?.id ?: "U01_S1",
+            hasStartedJourney = false
+        )
+    }
+
+    fun observeJourneyOverview(): Flow<JourneyOverviewUi> {
+        val curriculum = getCurriculum()
+        val wordsById = curriculum.words.associateBy { it.id }
+        val sentencesById = curriculum.sentences.associateBy { it.id }
+
+        return combine(
+            progressDao.observeCompletedStages(),
+            progressDao.observePracticedItems(),
+            progressDao.observeReviewItems(),
+            progressDao.observeJourneyMeta(),
+            progressDao.observeAchievements()
+        ) { completedStages, practicedItems, reviewItems, journeyMeta, unlockedAchievements ->
+            val completedStageIds = completedStages.map { it.stageId }.toSet()
+            val practicedItemIds = practicedItems.map { it.itemId }.toSet()
+            val reviewIdSet = reviewItems.map { it.itemId }.toSet()
+            val unlockedAchievementIds = unlockedAchievements.map { it.achievementId }.toSet()
+
+            val unitProgressList = mutableListOf<UnitProgressUi>()
+            var previousUnitCompleted = true
+
+            for (unit in curriculum.units) {
+                val unitUnlocked = unit.order == 1 || previousUnitCompleted
+                val stageProgressList = mutableListOf<StageProgressUi>()
+                var previousStageCompleted = true
+
+                for (stage in unit.stages.sortedBy { it.order }) {
+                    val isCompleted = stage.id in completedStageIds
+                    val status = when {
+                        !unitUnlocked -> StageStatus.LOCKED
+                        isCompleted -> StageStatus.COMPLETED
+                        stage.order == 1 || previousStageCompleted -> StageStatus.AVAILABLE
+                        else -> StageStatus.LOCKED
+                    }
+                    val stageItems = buildItemsForStage(
+                        curriculum = curriculum,
+                        unit = unit,
+                        stage = stage,
+                        flaggedReviewIds = reviewIdSet
+                    )
+                    val practicedCount = stageItems.count { it.id in practicedItemIds }
+                    stageProgressList.add(
+                        StageProgressUi(
+                            stage = stage,
+                            status = status,
+                            itemCount = stageItems.size,
+                            practicedItemCount = practicedCount
+                        )
+                    )
+                    previousStageCompleted = isCompleted
+                }
+
+                val completedInUnit = stageProgressList.count { it.status == StageStatus.COMPLETED }
+                val totalInUnit = stageProgressList.size
+                val isUnitCompleted = totalInUnit > 0 && completedInUnit == totalInUnit
+
+                val unitStatus = when {
+                    !unitUnlocked -> UnitStatus.LOCKED
+                    isUnitCompleted -> UnitStatus.COMPLETED
+                    completedInUnit > 0 || stageProgressList.any { it.practicedItemCount > 0 } -> UnitStatus.IN_PROGRESS
+                    else -> UnitStatus.AVAILABLE
+                }
+
+                unitProgressList.add(
+                    UnitProgressUi(
+                        unit = unit,
+                        status = unitStatus,
+                        stages = stageProgressList,
+                        completedStagesCount = completedInUnit,
+                        totalStagesCount = totalInUnit
+                    )
+                )
+                previousUnitCompleted = isUnitCompleted
+            }
+
+            val reviewEntries = reviewItems.mapNotNull { entity ->
+                val practiceItem = when (entity.itemType) {
+                    PracticeItemType.WORD.name -> wordsById[entity.itemId]?.toPracticeItem()
+                    PracticeItemType.SENTENCE.name -> sentencesById[entity.itemId]?.toPracticeItem()
+                    else -> null
+                }
+                practiceItem?.let { ReviewEntryUi(item = it, addedAt = entity.addedAt) }
+            }
+
+            val achievements = buildList {
+                add(
+                    AchievementUi(
+                        id = ACHIEVEMENT_FIRST_STEP,
+                        title = "مستكشف الحروف",
+                        description = "أكملت أول مرحلة في رحلة الإملاء!",
+                        unlocked = ACHIEVEMENT_FIRST_STEP in unlockedAchievementIds || completedStageIds.isNotEmpty(),
+                        unitOrder = 0
+                    )
+                )
+                curriculum.units.forEach { unit ->
+                    val achId = "ACH_${unit.id}"
+                    val unitCompleted = unitProgressList.find { it.unit.id == unit.id }?.status == UnitStatus.COMPLETED
+                    add(
+                        AchievementUi(
+                            id = achId,
+                            title = unit.achievementTitle,
+                            description = unit.achievementDescription,
+                            unlocked = achId in unlockedAchievementIds || unitCompleted,
+                            unitOrder = unit.order
+                        )
+                    )
+                }
+            }
+
+            val practicedWordsCount = practicedItems.count { it.itemType == PracticeItemType.WORD.name }
+            val practicedSentencesCount = practicedItems.count { it.itemType == PracticeItemType.SENTENCE.name }
+            val totalStages = curriculum.units.sumOf { it.stages.size }
+
+            JourneyOverviewUi(
+                units = unitProgressList,
+                totalStars = journeyMeta?.totalStars ?: completedStages.sumOf { it.starsAwarded },
+                completedUnitsCount = unitProgressList.count { it.status == UnitStatus.COMPLETED },
+                totalUnitsCount = curriculum.units.size,
+                completedStagesCount = completedStageIds.size,
+                totalStagesCount = totalStages,
+                practicedWordsCount = practicedWordsCount,
+                totalWordsCount = curriculum.words.size,
+                practicedSentencesCount = practicedSentencesCount,
+                totalSentencesCount = curriculum.sentences.size,
+                reviewEntries = reviewEntries,
+                reviewItemIds = reviewIdSet,
+                achievements = achievements,
+                lastUnitId = journeyMeta?.lastUnitId ?: (curriculum.units.firstOrNull()?.id ?: "U01"),
+                lastStageId = journeyMeta?.lastStageId ?: (curriculum.units.firstOrNull()?.stages?.firstOrNull()?.id ?: "U01_S1"),
+                hasStartedJourney = practicedItems.isNotEmpty() || completedStages.isNotEmpty()
+            )
+        }
+    }
+
+    suspend fun getPracticeItemsForStage(unitId: String, stageId: String): List<PracticeItem> {
+        val curriculum = getCurriculum()
+        val unit = curriculum.units.find { it.id == unitId } ?: return emptyList()
+        val stage = unit.stages.find { it.id == stageId } ?: return emptyList()
+        val reviewIds = progressDao.getReviewItemsSnapshot().map { it.itemId }.toSet()
+        return buildItemsForStage(curriculum, unit, stage, reviewIds)
+    }
+
+    suspend fun getReviewPracticeItems(filterType: PracticeItemType? = null): List<PracticeItem> {
+        val curriculum = getCurriculum()
+        val wordsById = curriculum.words.associateBy { it.id }
+        val sentencesById = curriculum.sentences.associateBy { it.id }
+        val reviewItems = progressDao.getReviewItemsSnapshot()
+        return reviewItems.mapNotNull { entity ->
+            if (filterType != null && entity.itemType != filterType.name) return@mapNotNull null
+            when (entity.itemType) {
+                PracticeItemType.WORD.name -> wordsById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
+                PracticeItemType.SENTENCE.name -> sentencesById[entity.itemId]?.toPracticeItem(isRecycledReview = true)
+                else -> null
+            }
+        }
+    }
+
+    suspend fun markItemPracticed(item: PracticeItem) {
+        val existing = progressDao.getPracticedItem(item.id)
+        progressDao.upsertPracticedItem(
+            PracticedItemEntity(
+                itemId = item.id,
+                itemType = item.type.name,
+                unitId = item.unitId,
+                stageId = item.stageId,
+                practicedCount = (existing?.practicedCount ?: 0) + 1,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        val currentMeta = progressDao.getJourneyMeta() ?: JourneyMetaEntity()
+        progressDao.upsertJourneyMeta(
+            currentMeta.copy(
+                lastUnitId = item.unitId,
+                lastStageId = item.stageId,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun toggleReviewItem(item: PracticeItem): Boolean {
+        val current = progressDao.getReviewItemsSnapshot().any { it.itemId == item.id }
+        return if (current) {
+            progressDao.deleteReviewItem(item.id)
+            false
+        } else {
+            progressDao.upsertReviewItem(
+                ReviewItemEntity(
+                    itemId = item.id,
+                    itemType = item.type.name
+                )
+            )
+            true
+        }
+    }
+
+    suspend fun removeReviewItem(itemId: String) {
+        progressDao.deleteReviewItem(itemId)
+    }
+
+    suspend fun completeStage(unitId: String, stageId: String): StageCompletionResult {
+        val curriculum = getCurriculum()
+        val unit = curriculum.units.find { it.id == unitId }
+        val sortedStages = unit?.stages?.sortedBy { it.order } ?: emptyList()
+        val currentStage = sortedStages.find { it.id == stageId }
+
+        val alreadyCompleted = progressDao.getCompletedStage(stageId) != null
+        val starAwarded = !alreadyCompleted
+
+        if (!alreadyCompleted) {
+            progressDao.upsertCompletedStage(
+                CompletedStageEntity(
+                    stageId = stageId,
+                    unitId = unitId,
+                    starsAwarded = 1
+                )
+            )
+        }
+
+        val currentMeta = progressDao.getJourneyMeta() ?: JourneyMetaEntity()
+        val newTotalStars = currentMeta.totalStars + if (starAwarded) 1 else 0
+
+        // Unlock first-step achievement on any first stage completion
+        if (progressDao.getAchievement(ACHIEVEMENT_FIRST_STEP) == null) {
+            progressDao.upsertAchievement(
+                AchievementEntity(
+                    achievementId = ACHIEVEMENT_FIRST_STEP,
+                    unitId = unitId,
+                    title = "مستكشف الحروف",
+                    description = "أكملت أول مرحلة في رحلة الإملاء!"
+                )
+            )
+        }
+
+        val nextStage = currentStage?.let { cs ->
+            sortedStages.firstOrNull { it.order == cs.order + 1 }
+        }
+        val nextUnit = if (nextStage == null && unit != null) {
+            curriculum.units.firstOrNull { it.order == unit.order + 1 }
+        } else {
+            null
+        }
+
+        var unitCompleted = false
+        var unlockedAchievementTitle: String? = null
+        if (unit != null) {
+            val allStagesDone = sortedStages.all { st ->
+                st.id == stageId || progressDao.getCompletedStage(st.id) != null
+            }
+            if (allStagesDone) {
+                unitCompleted = true
+                val achId = "ACH_${unit.id}"
+                if (progressDao.getAchievement(achId) == null) {
+                    progressDao.upsertAchievement(
+                        AchievementEntity(
+                            achievementId = achId,
+                            unitId = unit.id,
+                            title = unit.achievementTitle,
+                            description = unit.achievementDescription
+                        )
+                    )
+                    unlockedAchievementTitle = unit.achievementTitle
+                }
+            }
+        }
+
+        val updatedUnitId = nextUnit?.id ?: unitId
+        val updatedStageId = nextStage?.id ?: nextUnit?.stages?.minByOrNull { it.order }?.id ?: stageId
+
+        progressDao.upsertJourneyMeta(
+            currentMeta.copy(
+                lastUnitId = updatedUnitId,
+                lastStageId = updatedStageId,
+                totalStars = newTotalStars,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+
+        return StageCompletionResult(
+            stageId = stageId,
+            unitId = unitId,
+            starAwarded = starAwarded,
+            unitCompleted = unitCompleted,
+            unlockedAchievementTitle = unlockedAchievementTitle,
+            nextStageId = nextStage?.id,
+            nextUnitId = nextUnit?.id
+        )
+    }
+
+    suspend fun resetAllProgress() {
+        progressDao.resetAllProgress()
+    }
+
+    private fun buildItemsForStage(
+        curriculum: CurriculumData,
+        unit: UnitInfo,
+        stage: StageInfo,
+        flaggedReviewIds: Set<String>
+    ): List<PracticeItem> {
+        return when (stage.stageType) {
+            StageType.WORDS -> {
+                curriculum.words
+                    .filter { it.unitId == unit.id && it.stageId == stage.id }
+                    .map { it.toPracticeItem() }
+            }
+
+            StageType.PHRASES, StageType.APPLIED -> {
+                curriculum.sentences
+                    .filter { it.unitId == unit.id && it.stageId == stage.id }
+                    .map { it.toPracticeItem() }
+            }
+
+            StageType.REVIEW -> {
+                val items = mutableListOf<PracticeItem>()
+                val addedIds = mutableSetOf<String>()
+                val wordsById = curriculum.words.associateBy { it.id }
+
+                // 1. Prioritize flagged words from this unit or earlier units (up to 3)
+                val eligibleUnits = curriculum.units.filter { it.order <= unit.order }.map { it.id }.toSet()
+                val flaggedWords = curriculum.words
+                    .filter { it.id in flaggedReviewIds && it.unitId in eligibleUnits }
+                    .take(3)
+                for (w in flaggedWords) {
+                    if (addedIds.add(w.id)) {
+                        items.add(w.toPracticeItem(isRecycledReview = true))
+                    }
+                }
+
+                // 2. Include curated recycled words from this and previous units
+                for (wordId in stage.recycledWordIds) {
+                    val word = wordsById[wordId] ?: continue
+                    if (addedIds.add(word.id)) {
+                        items.add(word.toPracticeItem(isRecycledReview = true))
+                    }
+                }
+
+                // 3. Include Stage 4 consolidation sentences
+                val reviewSentences = curriculum.sentences
+                    .filter { it.unitId == unit.id && it.stageId == stage.id }
+                for (s in reviewSentences) {
+                    if (addedIds.add(s.id)) {
+                        items.add(s.toPracticeItem(isRecycledReview = true))
+                    }
+                }
+
+                items
+            }
+        }
+    }
+
+    private fun WordItem.toPracticeItem(isRecycledReview: Boolean = false): PracticeItem = PracticeItem(
+        id = id,
+        type = PracticeItemType.WORD,
+        plainText = word,
+        displayText = displayWord,
+        unitId = unitId,
+        stageId = stageId,
+        audioPath = audio,
+        spellingSkills = spellingSkills,
+        difficultyLabel = difficultyLabel,
+        category = category,
+        isRecycledReview = isRecycledReview
+    )
+
+    private fun SentenceItem.toPracticeItem(isRecycledReview: Boolean = false): PracticeItem = PracticeItem(
+        id = id,
+        type = PracticeItemType.SENTENCE,
+        plainText = sentence,
+        displayText = displaySentence,
+        unitId = unitId,
+        stageId = stageId,
+        audioPath = audio,
+        spellingSkills = spellingSkills,
+        knownWords = knownWords,
+        newWords = newWords,
+        isRecycledReview = isRecycledReview
+    )
+
+    companion object {
+        const val ACHIEVEMENT_FIRST_STEP = "ACH_FIRST_STEP"
+    }
+}
