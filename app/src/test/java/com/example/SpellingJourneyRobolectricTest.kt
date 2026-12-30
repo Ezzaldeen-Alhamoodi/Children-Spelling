@@ -14,6 +14,7 @@ import com.example.data.local.CurriculumLoader
 import com.example.data.local.db.JourneyMetaEntity
 import com.example.data.local.db.SpellingDatabase
 import com.example.data.model.ArabicNumberFormatter
+import com.example.data.model.LevelStatus
 import com.example.data.model.PracticeInputMode
 import com.example.data.model.SelfAssessmentStatus
 import com.example.data.model.StageStatus
@@ -76,30 +77,89 @@ class SpellingJourneyRobolectricTest {
     @Test
     fun curriculumJsonLoadsCleanlyWithUniqueIdsAndGradedUnits() {
         val curriculum = repository.getCurriculum()
-        assertEquals(4, curriculum.units.size)
-        assertEquals(24, curriculum.words.size)
-        assertEquals(44, curriculum.sentences.size)
+        assertEquals(4, curriculum.levels.size)
+        assertEquals(listOf("L01", "L02", "L03", "L04"), curriculum.levels.map { it.id })
+        assertEquals(16, curriculum.units.size)
+        assertEquals(120, curriculum.words.size)
+        assertEquals(188, curriculum.sentences.size)
 
-        // All IDs are unique
-        assertEquals(curriculum.words.size, curriculum.words.map { it.id }.toSet().size)
-        assertEquals(curriculum.sentences.size, curriculum.sentences.map { it.id }.toSet().size)
+        // All IDs are unique across levels, units, stages, words, and sentences
+        val unitIds = curriculum.units.map { it.id }.toSet()
+        val stageIds = curriculum.units.flatMap { it.stages }.map { it.id }.toSet()
+        val wordIds = curriculum.words.map { it.id }.toSet()
+        val sentenceIds = curriculum.sentences.map { it.id }.toSet()
+        assertEquals(curriculum.units.size, unitIds.size)
+        assertEquals(64, stageIds.size)
+        assertEquals(curriculum.words.size, wordIds.size)
+        assertEquals(curriculum.sentences.size, sentenceIds.size)
 
-        // Every unit has 4 connected stages and at least 5 words in stage 1
+        // Zero duplicate Arabic words across the entire 120-word bank
+        val distinctPlainWords = curriculum.words.map { it.word.trim() }.toSet()
+        assertEquals("Duplicate Arabic word detected in curriculum", curriculum.words.size, distinctPlainWords.size)
+
+        // No trivial beginner words in Levels 2–4 (Units 5–16)
+        val level1UnitIds = setOf("U01", "U02", "U03", "U04")
+        val level2UnitIds = setOf("U05", "U06", "U07", "U08")
+        val level3UnitIds = setOf("U09", "U10", "U11", "U12")
+        val level4UnitIds = setOf("U13", "U14", "U15", "U16")
+        val extendedUnitIds = level2UnitIds + level3UnitIds + level4UnitIds
+        val trivialWords = setOf("باب", "قلم", "شمس")
+        val level2Words = curriculum.words.filter { it.unitId in level2UnitIds }
+        val level3Words = curriculum.words.filter { it.unitId in level3UnitIds }
+        val level4Words = curriculum.words.filter { it.unitId in level4UnitIds }
+        assertEquals(32, level2Words.size)
+        assertEquals(32, level3Words.size)
+        assertEquals(32, level4Words.size)
+        (level2Words + level3Words + level4Words).forEach { w ->
+            assertFalse("Trivial word '${w.word}' should not be in Levels 2-4", w.word.trim() in trivialWords)
+        }
+
+        // Every unit has valid levelId, 4 connected stages, valid recycledWordIds, and rich word/sentence sets
+        val validLevelIds = curriculum.levels.map { it.id }.toSet()
         for (unit in curriculum.units) {
+            assertTrue("Unit ${unit.id} has unknown levelId ${unit.levelId}", unit.levelId in validLevelIds)
             assertEquals(4, unit.stages.size)
+            unit.stages.flatMap { it.recycledWordIds }.forEach { recycledId ->
+                assertTrue("Unit ${unit.id} references unknown recycled word $recycledId", recycledId in wordIds)
+            }
             val stage1Words = curriculum.words.filter { it.unitId == unit.id && it.stageId == "${unit.id}_S1" }
-            assertTrue("Unit ${unit.id} should have >= 5 words", stage1Words.size >= 5)
+            if (unit.id in extendedUnitIds) {
+                assertEquals("Extended unit ${unit.id} must have 8 words", 8, stage1Words.size)
+                val unitSentences = curriculum.sentences.filter { it.unitId == unit.id }
+                assertEquals("Extended unit ${unit.id} must have 12 sentences", 12, unitSentences.size)
+                assertEquals(5, unitSentences.count { it.stageId == "${unit.id}_S2" })
+                assertEquals(4, unitSentences.count { it.stageId == "${unit.id}_S3" })
+                assertEquals(3, unitSentences.count { it.stageId == "${unit.id}_S4" })
+            } else {
+                assertTrue("Unit ${unit.id} should have >= 5 words", stage1Words.size >= 5)
+            }
             for (word in stage1Words) {
+                assertTrue(word.stageId in stageIds)
                 assertTrue(word.audio.startsWith("audio/words/"))
                 assertTrue(word.displayWord.isNotBlank())
-                val bytes = context.assets.open(word.audio).use { it.readBytes().size }
-                assertTrue("Missing or empty word audio: ${word.audio}", bytes > 500)
+                assertTrue(word.spellingSkills.isNotEmpty())
+                if (unit.id in level1UnitIds) {
+                    val bytes = context.assets.open(word.audio).use { it.readBytes().size }
+                    assertTrue("Missing or empty Level 1 word audio: ${word.audio}", bytes > 500)
+                }
             }
         }
         for (sentence in curriculum.sentences) {
+            assertTrue("Sentence ${sentence.id} references invalid unitId ${sentence.unitId}", sentence.unitId in unitIds)
+            assertTrue("Sentence ${sentence.id} references invalid stageId ${sentence.stageId}", sentence.stageId in stageIds)
             assertTrue(sentence.audio.startsWith("audio/sentences/"))
-            val bytes = context.assets.open(sentence.audio).use { it.readBytes().size }
-            assertTrue("Missing or empty sentence audio: ${sentence.audio}", bytes > 500)
+            assertTrue(sentence.displaySentence.isNotBlank())
+            if (sentence.unitId in level1UnitIds) {
+                val bytes = context.assets.open(sentence.audio).use { it.readBytes().size }
+                assertTrue("Missing or empty Level 1 sentence audio: ${sentence.audio}", bytes > 500)
+            } else {
+                val tokenCount = sentence.sentence.trim().split(Regex("\\s+")).size
+                val allowedRange = if (sentence.unitId in level4UnitIds) 4..6 else 3..6
+                assertTrue("Sentence ${sentence.id} should have $allowedRange words (got $tokenCount)", tokenCount in allowedRange)
+                assertEquals("Sentence ${sentence.id} wordCount mismatch", tokenCount, sentence.wordCount)
+                assertTrue("Sentence ${sentence.id} must list knownWords", sentence.knownWords.isNotEmpty())
+                assertTrue("Sentence ${sentence.id} must list spellingSkills", sentence.spellingSkills.isNotEmpty())
+            }
         }
     }
 
@@ -107,7 +167,7 @@ class SpellingJourneyRobolectricTest {
     fun allWordsHavePureArabicHighlightPartAndRuleHintAndHighlightCleanly() {
         val latinRegex = Regex("[A-Za-z]")
         val curriculum = repository.getCurriculum()
-        assertEquals(24, curriculum.words.size)
+        assertEquals(120, curriculum.words.size)
 
         for (word in curriculum.words) {
             val highlightPart = word.highlightPart
@@ -308,6 +368,10 @@ class SpellingJourneyRobolectricTest {
     fun allUserFacingCurriculumAndLabelMappingsArePureArabic() {
         val latinRegex = Regex("[A-Za-z]")
         val curriculum = repository.getCurriculum()
+        for (level in curriculum.levels) {
+            assertFalse(latinRegex.containsMatchIn(level.title))
+            assertFalse(latinRegex.containsMatchIn(level.topicSummary))
+        }
         for (unit in curriculum.units) {
             assertFalse(latinRegex.containsMatchIn(unit.title))
             assertFalse(latinRegex.containsMatchIn(unit.topic))
@@ -340,6 +404,9 @@ class SpellingJourneyRobolectricTest {
         }
         com.example.data.model.StageType.entries.forEach {
             assertFalse(latinRegex.containsMatchIn(ArabicLabels.stageTypeLabel(it)))
+        }
+        LevelStatus.entries.forEach {
+            assertFalse(latinRegex.containsMatchIn(ArabicLabels.levelStatusLabel(it)))
         }
         UnitStatus.entries.forEach {
             assertFalse(latinRegex.containsMatchIn(ArabicLabels.unitStatusLabel(it)))
@@ -691,7 +758,7 @@ class SpellingJourneyRobolectricTest {
         )
 
         val withCustom = repository.observeJourneyOverview().first()
-        assertEquals(4, withCustom.units.size)
+        assertEquals(16, withCustom.units.size)
         assertEquals(1, withCustom.customUnits.size)
         assertEquals("إملاء الأسبوع الخامس", withCustom.customUnits.first().title)
         assertEquals(2, withCustom.customUnits.first().words.size)
@@ -720,7 +787,7 @@ class SpellingJourneyRobolectricTest {
         val afterDelete = repository.observeJourneyOverview().first()
         assertTrue(afterDelete.customUnits.isEmpty())
         assertFalse(customItems[0].id in afterDelete.reviewItemIds)
-        assertEquals(4, afterDelete.units.size)
+        assertEquals(16, afterDelete.units.size)
     }
 
     @Test
@@ -1157,6 +1224,135 @@ class SpellingJourneyRobolectricTest {
         assertEquals("تُكتب الهمزة على الألف لأنها مفتوحة وما قبلها مفتوح.", parsed?.ruleHint)
         assertEquals("أ", parsed?.highlightPart)
         assertEquals(1, parsed?.schemaVersion)
+    }
+
+    @Test
+    fun multiLevelProgressCalculationUnlockingAndFreeExploreIntegrity() = runBlocking {
+        val initial = repository.observeJourneyOverview().first()
+        assertEquals(4, initial.levels.size)
+        val l1Initial = initial.levels.first { it.level.id == "L01" }
+        val l2Initial = initial.levels.first { it.level.id == "L02" }
+        val l3Initial = initial.levels.first { it.level.id == "L03" }
+        val l4Initial = initial.levels.first { it.level.id == "L04" }
+
+        assertEquals(LevelStatus.AVAILABLE, l1Initial.status)
+        assertEquals(4, l1Initial.totalUnitsCount)
+        assertEquals(0, l1Initial.completedUnitsCount)
+        assertEquals(16, l1Initial.totalStagesCount)
+        assertEquals(0, l1Initial.completedStagesCount)
+
+        assertEquals(LevelStatus.LOCKED, l2Initial.status)
+        assertEquals(4, l2Initial.totalUnitsCount)
+        assertEquals(0, l2Initial.completedUnitsCount)
+        assertEquals(16, l2Initial.totalStagesCount)
+        assertEquals(0, l2Initial.completedStagesCount)
+
+        assertEquals(LevelStatus.LOCKED, l3Initial.status)
+        assertEquals(4, l3Initial.totalUnitsCount)
+        assertEquals(0, l3Initial.completedUnitsCount)
+        assertEquals(16, l3Initial.totalStagesCount)
+        assertEquals(0, l3Initial.completedStagesCount)
+
+        assertEquals(LevelStatus.LOCKED, l4Initial.status)
+        assertEquals(4, l4Initial.totalUnitsCount)
+        assertEquals(0, l4Initial.completedUnitsCount)
+        assertEquals(16, l4Initial.totalStagesCount)
+        assertEquals(0, l4Initial.completedStagesCount)
+
+        // Start Level 1 progress first
+        repository.completeStage("U01", "U01_S1")
+        val afterU1S1 = repository.observeJourneyOverview().first()
+        assertEquals("U01", afterU1S1.lastUnitId)
+        assertEquals("U01_S2", afterU1S1.lastStageId)
+        assertEquals(LevelStatus.IN_PROGRESS, afterU1S1.levels.first { it.level.id == "L01" }.status)
+        assertEquals(LevelStatus.LOCKED, afterU1S1.levels.first { it.level.id == "L02" }.status)
+        assertEquals(LevelStatus.LOCKED, afterU1S1.levels.first { it.level.id == "L03" }.status)
+        assertEquals(LevelStatus.LOCKED, afterU1S1.levels.first { it.level.id == "L04" }.status)
+
+        // Free-explore Unit 5, Unit 9, and Unit 13 Stage 1 while Levels 2–4 are still locked:
+        // Must award stars without corrupting Level 1's lastUnitId/lastStageId pointer!
+        assertTrue(repository.completeStage("U05", "U05_S1").starAwarded)
+        assertTrue(repository.completeStage("U09", "U09_S1").starAwarded)
+        assertTrue(repository.completeStage("U13", "U13_S1").starAwarded)
+        val afterFreeExplore = repository.observeJourneyOverview().first()
+        assertEquals("U01", afterFreeExplore.lastUnitId)
+        assertEquals("U01_S2", afterFreeExplore.lastStageId)
+        assertEquals(4, afterFreeExplore.totalStars)
+        assertEquals(1, afterFreeExplore.levels.first { it.level.id == "L02" }.completedStagesCount)
+        assertEquals(LevelStatus.IN_PROGRESS, afterFreeExplore.levels.first { it.level.id == "L02" }.status)
+        assertEquals(1, afterFreeExplore.levels.first { it.level.id == "L03" }.completedStagesCount)
+        assertEquals(LevelStatus.IN_PROGRESS, afterFreeExplore.levels.first { it.level.id == "L03" }.status)
+        assertEquals(1, afterFreeExplore.levels.first { it.level.id == "L04" }.completedStagesCount)
+        assertEquals(LevelStatus.IN_PROGRESS, afterFreeExplore.levels.first { it.level.id == "L04" }.status)
+
+        // Complete all remaining stages of Level 1 (Units 1–4) -> L01 COMPLETED, U05 naturally unlocked!
+        val level1RemainingStages = listOf(
+            "U01" to "U01_S2", "U01" to "U01_S3", "U01" to "U01_S4",
+            "U02" to "U02_S1", "U02" to "U02_S2", "U02" to "U02_S3", "U02" to "U02_S4",
+            "U03" to "U03_S1", "U03" to "U03_S2", "U03" to "U03_S3", "U03" to "U03_S4",
+            "U04" to "U04_S1", "U04" to "U04_S2", "U04" to "U04_S3", "U04" to "U04_S4"
+        )
+        for ((uId, sId) in level1RemainingStages) {
+            repository.completeStage(uId, sId)
+        }
+
+        val afterL1Complete = repository.observeJourneyOverview().first()
+        val l1Done = afterL1Complete.levels.first { it.level.id == "L01" }
+        val l2Unlocked = afterL1Complete.levels.first { it.level.id == "L02" }
+        assertEquals(LevelStatus.COMPLETED, l1Done.status)
+        assertEquals(4, l1Done.completedUnitsCount)
+        assertEquals(16, l1Done.completedStagesCount)
+        assertEquals(1.0f, l1Done.progressFraction, 0.001f)
+
+        val unit5 = afterL1Complete.units.first { it.unit.id == "U05" }
+        assertEquals(UnitStatus.IN_PROGRESS, unit5.status)
+        assertEquals(StageStatus.COMPLETED, unit5.stages[0].status)
+        assertEquals(StageStatus.AVAILABLE, unit5.stages[1].status)
+        assertEquals(LevelStatus.IN_PROGRESS, l2Unlocked.status)
+    }
+
+    @Test
+    fun seamlessTtsFallbackForUnitsWithoutBundledMp3() {
+        val player = AndroidDictationAudioPlayer(context)
+        try {
+            // Units 1–4 have bundled local MP3 recordings; Units 5–16 intentionally rely on offline Arabic TTS
+            assertTrue(player.hasLocalAudioAsset("audio/words/W001.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/words/W025.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/sentences/S045.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/words/W057.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/sentences/S093.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/words/W089.mp3"))
+            assertFalse(player.hasLocalAudioAsset("audio/sentences/S141.mp3"))
+
+            // Playing Level 2–4 words at normal (1.0x) and slow (0.75x) speeds silently uses TTS without Error state
+            player.play("W089", "audio/words/W089.mp3", "تَعَاوَنُوا", slowMode = false)
+            val normalState = player.playbackState.value
+            assertFalse("Missing MP3 must silently fall back to TTS without error banner", normalState is AudioPlaybackState.Error)
+            assertTrue(normalState is AudioPlaybackState.Playing)
+            val playingNormal = normalState as AudioPlaybackState.Playing
+            assertEquals("W089", playingNormal.itemId)
+            assertFalse(playingNormal.isSlowMode)
+            assertFalse(playingNormal.usingLocalRecording)
+
+            player.play("W109", "audio/words/W109.mp3", "جُزْءًا", slowMode = true)
+            val slowState = player.playbackState.value
+            assertFalse("Slow TTS fallback for Level 4 word must not emit error banner", slowState is AudioPlaybackState.Error)
+            assertTrue(slowState is AudioPlaybackState.Playing)
+            val playingSlow = slowState as AudioPlaybackState.Playing
+            assertEquals("W109", playingSlow.itemId)
+            assertTrue(playingSlow.isSlowMode)
+            assertFalse(playingSlow.usingLocalRecording)
+
+            player.stop()
+            assertEquals(AudioPlaybackState.Idle, player.playbackState.value)
+
+            // Verify friendly Arabic-only fallback error message when both MP3 and TTS are unavailable
+            val latinRegex = Regex("[A-Za-z]")
+            assertTrue(AndroidDictationAudioPlayer.BOTH_AUDIO_UNAVAILABLE_MESSAGE.isNotBlank())
+            assertFalse(latinRegex.containsMatchIn(AndroidDictationAudioPlayer.BOTH_AUDIO_UNAVAILABLE_MESSAGE))
+        } finally {
+            player.release()
+        }
     }
 
     @Suppress("unused")

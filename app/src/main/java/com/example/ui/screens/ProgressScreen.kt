@@ -244,6 +244,42 @@ fun ProgressScreen(
                 AchievementRowCard(achievement = achievement)
             }
 
+            // Per-Level Breakdown
+            if (overview.levels.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.progress_levels_breakdown_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            overview.levels.forEach { levelProgress ->
+                                val palette = unitAccentFor(levelProgress.level.accentKey)
+                                JourneyProgressStrip(
+                                    label = levelProgress.level.title,
+                                    progress = levelProgress.progressFraction,
+                                    accentColor = palette.accent,
+                                    modifier = Modifier.testTag("progress_level_strip_${levelProgress.level.id}")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Per-Unit Breakdown
             item {
                 Text(

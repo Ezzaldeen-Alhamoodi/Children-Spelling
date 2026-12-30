@@ -1,0 +1,46 @@
+[
+  {
+    "id": "L01",
+    "order": 1,
+    "title": "المستوى الأول: الانطلاقة المتينة",
+    "topicSummary": "تأسيس الإملاء العربي عبر المدرسة والبيئة والاكتشاف، مع بدايات التاء المربوطة والألف المقصورة والهمزات.",
+    "accentKey": "teal",
+    "unitsFile": "data/units.json",
+    "wordsFile": "data/words.json",
+    "sentencesFile": "data/sentences.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "L02",
+    "order": 2,
+    "title": "المستوى الثاني: إتقان القواعد الأساسية",
+    "topicSummary": "التمييز بين التاء والهاء، اللام الشمسية والقمرية والشدة، التنوين والألف المقصورة، وهمزات القطع والوصل والمتوسطة.",
+    "accentKey": "indigo",
+    "unitsFile": "data/level2/units.json",
+    "wordsFile": "data/level2/words.json",
+    "sentencesFile": "data/level2/sentences.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "L03",
+    "order": 3,
+    "title": "المستوى الثالث: عالم الهمزات",
+    "topicSummary": "إتقان الهمزة المتوسطة على الألف والواو والياء (النبرة) والهمزة المتطرفة في آخر الكلمة بتمارين متدرجة.",
+    "accentKey": "coral",
+    "unitsFile": "data/level3/units.json",
+    "wordsFile": "data/level3/words.json",
+    "sentencesFile": "data/level3/sentences.json",
+    "schemaVersion": 1
+  },
+  {
+    "id": "L04",
+    "order": 4,
+    "title": "المستوى الرابع: تحديات الأبطال",
+    "topicSummary": "الألف الفارقة والواو الأصلية، كلمات فيها حروف تُنطق ولا تُكتب، الهمزة الممدودة وتنوين الفتح، وتحديات إملائية مركّبة.",
+    "accentKey": "meadow",
+    "unitsFile": "data/level4/units.json",
+    "wordsFile": "data/level4/words.json",
+    "sentencesFile": "data/level4/sentences.json",
+    "schemaVersion": 1
+  }
+]

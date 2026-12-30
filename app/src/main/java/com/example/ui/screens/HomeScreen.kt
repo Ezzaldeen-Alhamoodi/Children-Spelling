@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,15 +54,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
+import com.example.data.model.LevelStatus
 import com.example.data.model.UnitStatus
 import com.example.data.repository.CustomUnitUi
 import com.example.data.repository.JourneyOverviewUi
+import com.example.data.repository.LevelProgressUi
 import com.example.data.repository.UnitProgressUi
 import com.example.ui.components.BundledIllustration
 import com.example.ui.components.JourneyProgressStrip
 import com.example.ui.components.NumberCircleBadge
 import com.example.ui.components.StarCounterBadge
 import com.example.ui.components.StatusPill
+import com.example.ui.components.UnitAccentPalette
 import com.example.ui.components.unitAccentFor
 import com.example.ui.theme.MeadowSuccess
 import com.example.ui.theme.MeadowSuccessContainer
@@ -75,8 +77,9 @@ fun HomeScreen(
     overview: JourneyOverviewUi,
     onStartOrContinueJourney: (unitId: String, stageId: String) -> Unit,
     onOpenUnit: (unitId: String) -> Unit,
+    onOpenLevel: (levelId: String) -> Unit,
     onStartCustomUnit: (unitId: String) -> Unit,
-    onViewAllUnits: () -> Unit,
+    onViewAllLevels: () -> Unit,
     onOpenParentMode: () -> Unit,
     onOpenAboutApp: () -> Unit,
     modifier: Modifier = Modifier
@@ -240,7 +243,7 @@ fun HomeScreen(
                 }
             }
 
-            // Available Units Section Header
+            // Educational Levels Section Header (clean, organized, scalable to 20+ units)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -248,16 +251,16 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.home_available_units_title),
+                        text = stringResource(R.string.home_levels_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     TextButton(
-                        onClick = onViewAllUnits,
+                        onClick = onViewAllLevels,
                         modifier = Modifier.testTag("home_view_all_units_button")
                     ) {
                         Text(
-                            text = stringResource(R.string.home_view_all_units),
+                            text = stringResource(R.string.home_view_all_levels),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -270,15 +273,11 @@ fun HomeScreen(
                 }
             }
 
-            // Unit Preview Cards
-            items(overview.units, key = { it.unit.id }) { unitProgress ->
-                HomeUnitMiniCard(
-                    unitProgress = unitProgress,
-                    onClick = {
-                        if (unitProgress.status != UnitStatus.LOCKED) {
-                            onOpenUnit(unitProgress.unit.id)
-                        }
-                    }
+            // Colorful Level Cards
+            items(overview.levels, key = { it.level.id }) { levelProgress ->
+                HomeLevelCard(
+                    levelProgress = levelProgress,
+                    onClick = { onOpenLevel(levelProgress.level.id) }
                 )
             }
 
@@ -333,6 +332,158 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeLevelCard(
+    levelProgress: LevelProgressUi,
+    onClick: () -> Unit
+) {
+    val palette = unitAccentFor(levelProgress.level.accentKey)
+    val isLocked = levelProgress.status == LevelStatus.LOCKED
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (isLocked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isLocked) MaterialTheme.colorScheme.outlineVariant else palette.accent.copy(alpha = 0.42f)
+        ),
+        tonalElevation = if (isLocked) 0.dp else 2.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .testTag("home_level_card_${levelProgress.level.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (isLocked) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.softContainer.copy(alpha = 0.8f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else {
+                    NumberCircleBadge(
+                        number = levelProgress.level.order,
+                        containerColor = palette.accent,
+                        contentColor = Color.White
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = levelProgress.level.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = levelProgress.level.topicSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = stringResource(
+                        R.string.level_units_count_format,
+                        ArabicNumberFormatter.format(levelProgress.totalUnitsCount)
+                    ),
+                    containerColor = palette.softContainer,
+                    contentColor = palette.onSoftContainer
+                )
+                LevelStatusChip(status = levelProgress.status, palette = palette)
+            }
+
+            JourneyProgressStrip(
+                label = stringResource(
+                    R.string.level_completed_units_format,
+                    ArabicNumberFormatter.format(levelProgress.completedUnitsCount),
+                    ArabicNumberFormatter.format(levelProgress.totalUnitsCount)
+                ),
+                progress = levelProgress.progressFraction,
+                accentColor = palette.accent
+            )
+        }
+    }
+}
+
+@Composable
+fun LevelStatusChip(
+    status: LevelStatus,
+    palette: UnitAccentPalette
+) {
+    when (status) {
+        LevelStatus.COMPLETED -> {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MeadowSuccessContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MeadowSuccess,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.level_status_completed),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF0A472A)
+                    )
+                }
+            }
+        }
+        LevelStatus.IN_PROGRESS -> StatusPill(
+            text = stringResource(R.string.level_status_in_progress),
+            containerColor = palette.softContainer,
+            contentColor = palette.onSoftContainer
+        )
+        LevelStatus.AVAILABLE -> StatusPill(
+            text = stringResource(R.string.level_status_available),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        LevelStatus.LOCKED -> StatusPill(
+            text = stringResource(R.string.level_status_locked),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -561,83 +712,9 @@ private fun CurrentUnitSpotlightCard(
 }
 
 @Composable
-private fun HomeUnitMiniCard(
-    unitProgress: UnitProgressUi,
-    onClick: () -> Unit
-) {
-    val palette = unitAccentFor(unitProgress.unit.accentKey)
-    val isLocked = unitProgress.status == UnitStatus.LOCKED
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = if (isLocked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (isLocked) MaterialTheme.colorScheme.outlineVariant
-            else palette.accent.copy(alpha = 0.35f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(enabled = !isLocked, onClick = onClick)
-            .testTag("home_unit_card_${unitProgress.unit.id}")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (isLocked) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            } else {
-                NumberCircleBadge(
-                    number = unitProgress.unit.order,
-                    containerColor = palette.softContainer,
-                    contentColor = palette.onSoftContainer
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = unitProgress.unit.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = unitProgress.unit.topic,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            UnitStatusChip(status = unitProgress.status, palette = palette)
-        }
-    }
-}
-
-@Composable
 fun UnitStatusChip(
     status: UnitStatus,
-    palette: com.example.ui.components.UnitAccentPalette
+    palette: UnitAccentPalette
 ) {
     when (status) {
         UnitStatus.COMPLETED -> {

@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.model.LevelStatus
 import com.example.data.model.PracticeItemType
 import com.example.data.model.SelfAssessmentStatus
 import com.example.data.model.StageStatus
@@ -40,6 +41,13 @@ object ArabicLabels {
         StageType.PHRASES -> "دمج الكلمات في جمل"
         StageType.APPLIED -> "الإملاء التطبيقي"
         StageType.REVIEW -> "المراجعة والتثبيت"
+    }
+
+    fun levelStatusLabel(status: LevelStatus): String = when (status) {
+        LevelStatus.AVAILABLE -> "متاح"
+        LevelStatus.IN_PROGRESS -> "قيد التقدم"
+        LevelStatus.COMPLETED -> "مكتمل"
+        LevelStatus.LOCKED -> "يُفتح بعد المستوى السابق"
     }
 
     fun unitStatusLabel(status: UnitStatus): String = when (status) {

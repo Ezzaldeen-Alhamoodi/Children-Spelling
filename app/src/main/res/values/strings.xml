@@ -5,7 +5,7 @@
 
     <!-- Navigation -->
     <string name="nav_home">الرئيسية</string>
-    <string name="nav_units">الوحدات</string>
+    <string name="nav_units">المستويات</string>
     <string name="nav_review">المراجعة</string>
     <string name="nav_progress">تقدمي</string>
 
@@ -15,12 +15,27 @@
     <string name="home_stars_label">النجوم</string>
     <string name="home_overall_progress">تقدم الرحلة</string>
     <string name="home_current_unit_title">آخر وحدة وصلت إليها</string>
+    <string name="home_levels_title">المستويات التعليمية</string>
+    <string name="home_view_all_levels">عرض جميع المستويات</string>
     <string name="home_available_units_title">الوحدات التعليمية</string>
     <string name="home_view_all_units">عرض جميع الوحدات</string>
     <string name="home_offline_badge">يعمل دون إنترنت</string>
     <string name="home_hero_description">استمع جيداً، اكتب في دفترك المدرسي، ثم اكتشف الإجابة الصحيحة!</string>
 
-    <!-- Units Screen -->
+    <!-- Levels & Units Screen -->
+    <string name="levels_screen_title">المستويات والوحدات</string>
+    <string name="levels_screen_subtitle">اختر مستواك التعليمي ثم تدرّب على وحداته بالترتيب أو عبر الاستكشاف الحر</string>
+    <string name="level_units_count_format">%1$s وحدات</string>
+    <string name="level_completed_units_format">أنجزت %1$s من %2$s وحدات</string>
+    <string name="level_status_available">متاح</string>
+    <string name="level_status_in_progress">قيد التقدم</string>
+    <string name="level_status_completed">مكتمل</string>
+    <string name="level_status_locked">يُفتح بعد المستوى السابق</string>
+    <string name="level_selected_units_title_format">وحدات %1$s</string>
+    <string name="level_free_explore_banner">يُفتح هذا المستوى تلقائياً بعد إكمال المستوى السابق، ويمكنك أيضاً تفعيل الاستكشاف الحر للتدرب على وحداته الآن دون التأثير على تقدمك.</string>
+    <string name="level_free_explore_enable">تفعيل الاستكشاف الحر</string>
+    <string name="level_free_explore_active">الاستكشاف الحر مفعّل</string>
+    <string name="unit_free_practice_button">افتح الوحدة للتدريب الحر</string>
     <string name="units_screen_title">الوحدات التعليمية</string>
     <string name="units_screen_subtitle">مسار مترابط ينتقل بك من الكلمات إلى الجمل بثقة</string>
     <string name="unit_status_available">متاحة</string>
@@ -132,6 +147,7 @@
     <string name="progress_stat_stars">النجوم المكتسبة</string>
     <string name="progress_stat_review">تحتاج إلى مراجعة</string>
     <string name="progress_achievements_title">الأوسمة والإنجازات</string>
+    <string name="progress_levels_breakdown_title">تقدم المستويات التعليمية</string>
     <string name="progress_units_breakdown_title">تقدم كل وحدة</string>
     <string name="progress_reset_button">إعادة ضبط التقدم</string>
     <string name="progress_reset_dialog_title">تأكيد إعادة الضبط</string>

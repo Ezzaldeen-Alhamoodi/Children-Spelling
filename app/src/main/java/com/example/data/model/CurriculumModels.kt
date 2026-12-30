@@ -25,6 +25,13 @@ enum class PracticeInputMode {
     KEYBOARD
 }
 
+enum class LevelStatus {
+    LOCKED,
+    AVAILABLE,
+    IN_PROGRESS,
+    COMPLETED
+}
+
 enum class UnitStatus {
     LOCKED,
     AVAILABLE,
@@ -37,6 +44,19 @@ enum class StageStatus {
     AVAILABLE,
     COMPLETED
 }
+
+@JsonClass(generateAdapter = true)
+data class LevelInfo(
+    val id: String,
+    val order: Int,
+    val title: String,
+    val topicSummary: String,
+    val accentKey: String = "teal",
+    val unitsFile: String,
+    val wordsFile: String,
+    val sentencesFile: String,
+    val schemaVersion: Int = 1
+)
 
 @JsonClass(generateAdapter = true)
 data class StageInfo(
@@ -63,6 +83,7 @@ data class StageInfo(
 @JsonClass(generateAdapter = true)
 data class UnitInfo(
     val id: String,
+    val levelId: String = "L01",
     val order: Int,
     val title: String,
     val topic: String,
@@ -130,6 +151,7 @@ data class PracticeItem(
 )
 
 data class CurriculumData(
+    val levels: List<LevelInfo> = emptyList(),
     val units: List<UnitInfo>,
     val words: List<WordItem>,
     val sentences: List<SentenceItem>

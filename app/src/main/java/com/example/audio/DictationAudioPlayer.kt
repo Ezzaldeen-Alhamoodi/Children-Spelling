@@ -33,6 +33,9 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         const val NORMAL_PLAYBACK_SPEED = 1.0f
         const val SLOW_PLAYBACK_SPEED = 0.75f
 
+        const val BOTH_AUDIO_UNAVAILABLE_MESSAGE =
+            "تعذر تشغيل الصوت حالياً لعدم توفر التسجيل المحلي أو النطق العربي على الجهاز. يمكنك تفعيل النطق العربي في إعدادات الجهاز ثم الضغط على «إعادة المحاولة»."
+
         fun speedForMode(slowMode: Boolean): Float =
             if (slowMode) SLOW_PLAYBACK_SPEED else NORMAL_PLAYBACK_SPEED
     }
@@ -87,19 +90,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                         }
 
                         if (!selectedOk) {
-                            ttsReady = false
-                            ttsUnavailable = true
-                            val pending = synchronized(playerLock) {
-                                val current = pendingSpeak
-                                pendingSpeak = null
-                                current
-                            }
-                            if (pending != null && pending.generation == playbackGeneration.get()) {
-                                _playbackState.value = AudioPlaybackState.Error(
-                                    itemId = pending.itemId,
-                                    message = "تعذر تشغيل الصوت لهذا العنصر حالياً. حاول الضغط على «إعادة المحاولة»."
-                                )
-                            }
+                            markTtsUnavailableAndFailPending()
                         } else {
                             ttsReady = true
                             ttsUnavailable = false
@@ -118,7 +109,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                                         val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
                                         _playbackState.value = AudioPlaybackState.Error(
                                             itemId = currentId,
-                                            message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
+                                            message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
                                         )
                                     }
                                 }
@@ -128,7 +119,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                                         val currentId = (_playbackState.value as? AudioPlaybackState.Playing)?.itemId ?: ""
                                         _playbackState.value = AudioPlaybackState.Error(
                                             itemId = currentId,
-                                            message = "تعذر تشغيل النطق الصوتي الآن. حاول الضغط على «إعادة المحاولة»."
+                                            message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
                                         )
                                     }
                                 }
@@ -142,16 +133,37 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
                                 speakWithTts(pending.generation, pending.itemId, pending.spokenText, pending.slowMode)
                             }
                         }
+                    } else {
+                        markTtsUnavailableAndFailPending()
                     }
                 } else {
-                    ttsReady = false
-                    ttsUnavailable = true
+                    markTtsUnavailableAndFailPending()
                 }
             }
         } catch (_: Exception) {
-            ttsReady = false
-            ttsUnavailable = true
+            markTtsUnavailableAndFailPending()
         }
+    }
+
+    private fun markTtsUnavailableAndFailPending() {
+        ttsReady = false
+        ttsUnavailable = true
+        val pending = synchronized(playerLock) {
+            val current = pendingSpeak
+            pendingSpeak = null
+            current
+        }
+        if (pending != null && pending.generation == playbackGeneration.get()) {
+            _playbackState.value = AudioPlaybackState.Error(
+                itemId = pending.itemId,
+                message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
+            )
+        }
+    }
+
+    internal fun hasLocalAudioAsset(audioAssetPath: String): Boolean {
+        return resolveExistingLocalFile(audioAssetPath) != null ||
+            resolveExistingAssetPath(audioAssetPath) != null
     }
 
     override fun play(itemId: String, audioAssetPath: String, spokenText: String, slowMode: Boolean) {
@@ -170,14 +182,14 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
             if (started) return
         }
 
-        // 2) Support bundled core curriculum MP3 assets
+        // 2) Support bundled core curriculum MP3 assets (Units 1–4 and any future bundled recordings)
         val resolvedAsset = resolveExistingAssetPath(audioAssetPath)
         if (resolvedAsset != null) {
             val started = playLocalAsset(generation, itemId, resolvedAsset, spokenText, slowMode)
             if (started) return
         }
 
-        // 3) Seamless Arabic TextToSpeech fallback (e.g., custom words without voice recording)
+        // 3) Seamless, silent fallback to on-device Arabic TextToSpeech (Units 5–8 and custom words)
         fallbackToTts(generation, itemId, spokenText, slowMode)
     }
 
@@ -196,7 +208,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         } else if (ttsUnavailable) {
             _playbackState.value = AudioPlaybackState.Error(
                 itemId = itemId,
-                message = "تعذر تشغيل التسجيل الصوتي حالياً. تأكد من رفع مستوى الصوت ثم اضغط «إعادة المحاولة»."
+                message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
             )
         } else {
             synchronized(playerLock) {
@@ -376,7 +388,7 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
         if (engine == null) {
             _playbackState.value = AudioPlaybackState.Error(
                 itemId = itemId,
-                message = "محرك النطق غير جاهز حالياً. يرجى إعادة المحاولة."
+                message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
             )
             return
         }
@@ -400,14 +412,14 @@ class AndroidDictationAudioPlayer(private val context: Context) : DictationAudio
             if (result == TextToSpeech.ERROR && generation == playbackGeneration.get()) {
                 _playbackState.value = AudioPlaybackState.Error(
                     itemId = itemId,
-                    message = "تعذر تشغيل النطق العربي الآن. حاول مرة أخرى."
+                    message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
                 )
             }
         } catch (_: Exception) {
             if (generation == playbackGeneration.get()) {
                 _playbackState.value = AudioPlaybackState.Error(
                     itemId = itemId,
-                    message = "تعذر تشغيل النطق العربي الآن. حاول مرة أخرى."
+                    message = BOTH_AUDIO_UNAVAILABLE_MESSAGE
                 )
             }
         }

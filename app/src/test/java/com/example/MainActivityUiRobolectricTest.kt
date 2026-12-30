@@ -88,9 +88,10 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("practice_back_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        // Switch through all tabs: Units -> UnitDetail -> Back -> Review -> Progress -> Home
+        // Switch through all tabs: Levels/Units -> UnitDetail -> Back -> Review -> Progress -> Home
         composeRule.onNodeWithTag("nav_units").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("unit_card_U01"))
         composeRule.onNodeWithTag("unit_card_U01").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_U01_S1"))
@@ -196,9 +197,10 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("parent_mode_back_button").performClick()
         composeRule.waitForIdle()
 
-        // Verify Units tab still displays core Unit 1 and the newly created custom unit
+        // Verify Levels/Units tab still displays core Unit 1 and the newly created custom unit
         composeRule.onNodeWithTag("nav_units").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("unit_card_U01"))
         composeRule.onNodeWithTag("unit_card_U01").assertIsDisplayed()
     }
 
@@ -309,5 +311,163 @@ class MainActivityUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed()
         composeRule.onNodeWithText("عزالدين نشوان الحمودي", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun multiLevelNavigationFreeExploreAndLevelTwoPracticeWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Home screen displays colorful Level 1 & Level 2 cards
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_level_card_L01"))
+        composeRule.onNodeWithTag("home_level_card_L01")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى الأول: الانطلاقة المتينة", substring = true)
+
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_level_card_L02"))
+        composeRule.onNodeWithTag("home_level_card_L02")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى الثاني: إتقان القواعد الأساسية", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        // 2. Opens Levels screen with Level 2 selected & Free Exploration banner visible
+        composeRule.onNodeWithTag("level_card_L02").assertIsDisplayed()
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("selected_level_units_header"))
+        composeRule.onNodeWithTag("selected_level_units_header")
+            .assertTextContains("المستوى الثاني", substring = true)
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("level_free_explore_card"))
+        composeRule.onNodeWithTag("level_free_explore_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("free_explore_toggle_button").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Open Unit 5 (التاء المربوطة والتاء المفتوحة والهاء) via Free Exploration
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("unit_card_U05"))
+        composeRule.onNodeWithTag("open_unit_button_U05").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 4. Start Stage 1 of Unit 5 -> Practice screen opens with seamless TTS fallback (no audio error banner)
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_U05_S1"))
+        composeRule.onNodeWithTag("start_stage_button_U05_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        // 5. Smart Answer Reveal on Level 2 word («نَافِذَة») shows vocalized word & rule hint cleanly
+        composeRule.onNodeWithTag("reveal_answer_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("revealed_answer_text")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("نَافِذَة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun levelThreeWorldOfHamzasNavigationPracticeAndKeyboardHamzaWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Home screen displays Level 3 card («المستوى الثالث: عالم الهمزات»)
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_level_card_L03"))
+        composeRule.onNodeWithTag("home_level_card_L03")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى الثالث: عالم الهمزات", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        // 2. Opens Levels screen with Level 3 selected & Free Exploration banner visible
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("selected_level_units_header"))
+        composeRule.onNodeWithTag("selected_level_units_header")
+            .assertTextContains("المستوى الثالث", substring = true)
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("level_free_explore_card"))
+        composeRule.onNodeWithTag("free_explore_toggle_button").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Open Unit 9 (الهمزة المتوسطة على ألف) Stage 1
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("unit_card_U09"))
+        composeRule.onNodeWithTag("open_unit_button_U09").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_U09_S1"))
+        composeRule.onNodeWithTag("start_stage_button_U09_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 4. Seamless offline TTS playback at 1.0x and 0.75x with ZERO error banners
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        // 5. Switch to Keyboard Mode -> test strict Hamza check on «مسألة» (typing «مساله» caught, «مسألة» accepted)
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("مساله")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("مَسْأَلَة")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("مسألة")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun levelFourChampionChallengesNavigationPracticeAndKeyboardWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Home screen displays Level 4 card («المستوى الرابع: تحديات الأبطال»)
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_level_card_L04"))
+        composeRule.onNodeWithTag("home_level_card_L04")
+            .assertIsDisplayed()
+            .assertTextContains("المستوى الرابع: تحديات الأبطال", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+
+        // 2. Opens Levels screen with Level 4 selected & Free Exploration banner visible
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("selected_level_units_header"))
+        composeRule.onNodeWithTag("selected_level_units_header")
+            .assertTextContains("المستوى الرابع", substring = true)
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("level_free_explore_card"))
+        composeRule.onNodeWithTag("free_explore_toggle_button").performClick()
+        composeRule.waitForIdle()
+
+        // 3. Open Unit 13 (الألف الفارقة والواو الأصلية) Stage 1
+        composeRule.onNodeWithTag("units_screen_list").performScrollToNode(hasTestTag("unit_card_U13"))
+        composeRule.onNodeWithTag("open_unit_button_U13").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("unit_detail_list").performScrollToNode(hasTestTag("stage_card_U13_S1"))
+        composeRule.onNodeWithTag("start_stage_button_U13_S1").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 4. Seamless offline TTS playback at 1.0x and 0.75x with ZERO error banners
+        composeRule.onNodeWithTag("practice_play_normal_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("practice_play_slow_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("practice_audio_error_banner").assertDoesNotExist()
+
+        // 5. Switch to Keyboard Mode -> strict check catches missing alif al-fariqah («تعاونو» vs «تعاونوا»)
+        composeRule.onNodeWithTag("switch_to_keyboard_mode_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("تعاونو")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_mismatch_banner").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_answer_text").performScrollTo().assertTextContains("تَعَاوَنُوا")
+        composeRule.onNodeWithTag("rule_hint_box").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_retry_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_dictation_input").performScrollTo().performTextInput("تعاونوا")
+        composeRule.onNodeWithTag("keyboard_check_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_match_banner").performScrollTo().assertIsDisplayed()
     }
 }

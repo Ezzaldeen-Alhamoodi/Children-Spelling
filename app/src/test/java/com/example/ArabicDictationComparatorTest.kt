@@ -80,6 +80,106 @@ class ArabicDictationComparatorTest {
     }
 
     @Test
+    fun levelThreeHamzaMistakesAreStrictlyCaughtAndCorrectlyMatched() {
+        val hamzaMismatchPairs = listOf(
+            "مسألة" to "مساله",
+            "مسألة" to "مسالة",
+            "سؤال" to "سوال",
+            "مؤتمر" to "موتمر",
+            "مؤمن" to "مومن",
+            "تفاؤل" to "تفاول",
+            "طائرة" to "طايرة",
+            "حدائق" to "حدايق",
+            "شاطئ" to "شاطي",
+            "قارئ" to "قاري",
+            "شيء" to "شي",
+            "هدوء" to "هدو",
+            "صحراء" to "صحرا",
+            "تباطؤ" to "تباطو",
+            "مبدأ" to "مبدا",
+            "خطأ" to "خطا"
+        )
+
+        for ((expected, typed) in hamzaMismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Hamza mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validHamzaMatches = listOf(
+            "مسألة" to "مَسْأَلَة",
+            "سؤال" to "سُؤَال",
+            "مؤتمر" to "مُؤْتَمَر",
+            "تفاؤل" to "تَفَاؤُل",
+            "طائرة" to "طَائِرَة",
+            "شاطئ" to "شَاطِئ",
+            "شيء" to "شَيْء",
+            "تباطؤ" to "تَبَاطُؤ",
+            "مبدأ" to "مَبْدَأ",
+            "صحراء" to "صَحْرَاء"
+        )
+        for ((plain, vocalized) in validHamzaMatches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
+    fun levelFourChampionChallengesAreStrictlyCaughtAndCorrectlyMatched() {
+        val level4MismatchPairs = listOf(
+            "تعاونوا" to "تعاونو",
+            "اجتهدوا" to "اجتهدو",
+            "يدعو" to "يدعوا",
+            "ينمو" to "ينموا",
+            "هذا" to "هاذا",
+            "هذه" to "هاذه",
+            "ذلك" to "ذالك",
+            "هؤلاء" to "هاؤلاء",
+            "لكن" to "لاكن",
+            "أولئك" to "الئك",
+            "الرحمن" to "الرحمان",
+            "مرآة" to "مرأة",
+            "قرآن" to "قرأن",
+            "سماء" to "سماءا",
+            "مخبأ" to "مخبأا",
+            "جزءا" to "جزء",
+            "شيئا" to "شيءا",
+            "تفاؤل" to "تفاول",
+            "تساؤلات" to "تساولات",
+            "أصدقاؤنا" to "أصدقائنا",
+            "مستشفيات" to "مستشفات"
+        )
+
+        for ((expected, typed) in level4MismatchPairs) {
+            val result = ArabicDictationComparator.compareWord(expected, typed)
+            assertFalse("Expected strict Level 4 mismatch for '$expected' vs '$typed'", result.isMatch)
+            assertNotNull("Expected diff range on '$expected'", result.expectedDiffBaseRange)
+            assertNotNull("Expected diff range on '$typed'", result.typedDiffBaseRange)
+        }
+
+        val validLevel4Matches = listOf(
+            "تعاونوا" to "تَعَاوَنُوا",
+            "يدعو" to "يَدْعُو",
+            "هذا" to "هَذَا",
+            "لكن" to "لَكِنْ",
+            "الرحمن" to "الرَّحْمَنُ",
+            "مرآة" to "مِرْآة",
+            "جزءا" to "جُزْءًا",
+            "شيئا" to "شَيْئًا",
+            "سماء" to "سَمَاءً",
+            "مخبأ" to "مَخْبَأً",
+            "تساؤلات" to "تَسَاؤُلَات",
+            "أصدقاؤنا" to "أَصْدِقَاؤُنَا",
+            "مستشفيات" to "مُسْتَشْفَيَات"
+        )
+        for ((plain, vocalized) in validLevel4Matches) {
+            assertTrue("Expected match for '$plain' and '$vocalized'", ArabicDictationComparator.compareWord(plain, vocalized).isMatch)
+            assertTrue("Expected match for '$plain' and '$plain'", ArabicDictationComparator.compareWord(plain, plain).isMatch)
+        }
+    }
+
+    @Test
     fun sentenceComparisonMatchesWordByWordWithPunctuationAndTashkeelTolerance() {
         val exact = ArabicDictationComparator.compareSentence(
             expectedPlainOrDisplay = "قرأ أحمد قصة مفيدة.",

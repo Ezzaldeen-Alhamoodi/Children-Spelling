@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,14 +71,15 @@ import com.example.viewmodel.SpellingViewModel
 object AppRoutes {
     const val HOME = "home"
     const val UNITS = "units"
-    const val UNIT_DETAIL = "unit/{unitId}"
+    const val UNIT_DETAIL = "unit/{unitId}?freeExplore={freeExplore}"
     const val PRACTICE = "practice"
     const val REVIEW = "review"
     const val PROGRESS = "progress"
     const val PARENT_MODE = "parent_mode"
     const val CUSTOM_UNIT_EDITOR = "custom_unit_editor?unitId={unitId}"
 
-    fun unitDetail(unitId: String): String = "unit/$unitId"
+    fun unitDetail(unitId: String, freeExplore: Boolean = false): String =
+        "unit/$unitId?freeExplore=$freeExplore"
     fun customUnitEditor(unitId: String? = null): String =
         if (unitId.isNullOrBlank()) "custom_unit_editor" else "custom_unit_editor?unitId=$unitId"
 }
@@ -136,6 +138,7 @@ fun SpellingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     var showParentLockDialog by remember { mutableStateOf(false) }
     var showAboutAppDialog by remember { mutableStateOf(false) }
+    var selectedLevelId by rememberSaveable { mutableStateOf("L01") }
 
     LaunchedEffect(statusBanner) {
         statusBanner?.let { message ->
@@ -269,11 +272,15 @@ fun SpellingApp(
                             onOpenUnit = { unitId ->
                                 navController.navigate(AppRoutes.unitDetail(unitId))
                             },
+                            onOpenLevel = { levelId ->
+                                selectedLevelId = levelId
+                                navigateTopLevel(AppRoutes.UNITS)
+                            },
                             onStartCustomUnit = { unitId ->
                                 viewModel.startCustomUnitPractice(unitId)
                                 navController.navigate(AppRoutes.PRACTICE)
                             },
-                            onViewAllUnits = {
+                            onViewAllLevels = {
                                 navigateTopLevel(AppRoutes.UNITS)
                             },
                             onOpenParentMode = {
@@ -287,10 +294,12 @@ fun SpellingApp(
 
                     composable(AppRoutes.UNITS) {
                         UnitsScreen(
-                            units = overview.units,
+                            levels = overview.levels,
+                            selectedLevelId = selectedLevelId,
+                            onSelectLevel = { levelId -> selectedLevelId = levelId },
                             customUnits = overview.customUnits,
-                            onOpenUnit = { unitId ->
-                                navController.navigate(AppRoutes.unitDetail(unitId))
+                            onOpenUnit = { unitId, allowFreeExplore ->
+                                navController.navigate(AppRoutes.unitDetail(unitId, allowFreeExplore))
                             },
                             onStartCustomUnit = { unitId ->
                                 viewModel.startCustomUnitPractice(unitId)
@@ -301,14 +310,22 @@ fun SpellingApp(
 
                     composable(
                         route = AppRoutes.UNIT_DETAIL,
-                        arguments = listOf(navArgument("unitId") { type = NavType.StringType })
+                        arguments = listOf(
+                            navArgument("unitId") { type = NavType.StringType },
+                            navArgument("freeExplore") {
+                                type = NavType.BoolType
+                                defaultValue = false
+                            }
+                        )
                     ) { backStackEntry ->
                         val unitId = backStackEntry.arguments?.getString("unitId") ?: "U01"
+                        val allowFreeExplore = backStackEntry.arguments?.getBoolean("freeExplore") ?: false
                         val unitProgress = overview.units.find { it.unit.id == unitId }
                             ?: overview.units.firstOrNull()
                         if (unitProgress != null) {
                             UnitDetailScreen(
                                 unitProgress = unitProgress,
+                                allowFreeExplore = allowFreeExplore,
                                 onBack = { navController.popBackStack() },
                                 onStartStage = { stageId ->
                                     viewModel.startStagePractice(unitId, stageId)

@@ -13,6 +13,8 @@ import com.example.data.local.db.PracticedItemEntity
 import com.example.data.local.db.ProgressDao
 import com.example.data.local.db.ReviewItemEntity
 import com.example.data.model.CurriculumData
+import com.example.data.model.LevelInfo
+import com.example.data.model.LevelStatus
 import com.example.data.model.PracticeInputMode
 import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
@@ -39,6 +41,19 @@ data class UnitProgressUi(
     val unit: UnitInfo,
     val status: UnitStatus,
     val stages: List<StageProgressUi>,
+    val completedStagesCount: Int,
+    val totalStagesCount: Int
+) {
+    val progressFraction: Float
+        get() = if (totalStagesCount == 0) 0f else completedStagesCount.toFloat() / totalStagesCount.toFloat()
+}
+
+data class LevelProgressUi(
+    val level: LevelInfo,
+    val status: LevelStatus,
+    val units: List<UnitProgressUi>,
+    val completedUnitsCount: Int,
+    val totalUnitsCount: Int,
     val completedStagesCount: Int,
     val totalStagesCount: Int
 ) {
@@ -80,6 +95,7 @@ data class AchievementUi(
 )
 
 data class JourneyOverviewUi(
+    val levels: List<LevelProgressUi> = emptyList(),
     val units: List<UnitProgressUi>,
     val customUnits: List<CustomUnitUi> = emptyList(),
     val skillMasteries: List<SkillMasteryUi> = emptyList(),
@@ -104,6 +120,9 @@ data class JourneyOverviewUi(
 
     val currentUnit: UnitProgressUi?
         get() = units.find { it.unit.id == lastUnitId } ?: units.firstOrNull()
+
+    val currentLevel: LevelProgressUi?
+        get() = levels.find { lv -> lv.units.any { it.unit.id == lastUnitId } } ?: levels.firstOrNull()
 
     val nextRecommendedTarget: Pair<String, String>
         get() {
@@ -167,6 +186,7 @@ class SpellingRepository(
                 totalStagesCount = stages.size
             )
         }
+        val levelProgressList = buildLevelProgressList(curriculum, unitProgressList)
         val achievements = buildList {
             add(
                 AchievementUi(
@@ -195,6 +215,7 @@ class SpellingRepository(
             reviewItemIds = emptySet()
         )
         return JourneyOverviewUi(
+            levels = levelProgressList,
             units = unitProgressList,
             customUnits = emptyList(),
             skillMasteries = initialMasteries,
@@ -252,6 +273,7 @@ class SpellingRepository(
 
             val completedStageIds = completedStages.map { it.stageId }.toSet()
             val practicedItemIds = practicedItems.map { it.itemId }.toSet()
+            val practicedUnitIds = practicedItems.map { it.unitId }.toSet()
             val reviewIdSet = reviewItems.map { it.itemId }.toSet()
             val unlockedAchievementIds = unlockedAchievements.map { it.achievementId }.toSet()
 
@@ -259,15 +281,17 @@ class SpellingRepository(
             var previousUnitCompleted = true
 
             for (unit in curriculum.units) {
-                val unitUnlocked = unit.order == 1 || previousUnitCompleted
+                val sortedStages = unit.stages.sortedBy { it.order }
+                val hasCompletedStageInUnit = sortedStages.any { it.id in completedStageIds }
+                val unitUnlocked = unit.order == 1 || previousUnitCompleted || hasCompletedStageInUnit
                 val stageProgressList = mutableListOf<StageProgressUi>()
                 var previousStageCompleted = true
 
-                for (stage in unit.stages.sortedBy { it.order }) {
+                for (stage in sortedStages) {
                     val isCompleted = stage.id in completedStageIds
                     val status = when {
-                        !unitUnlocked -> StageStatus.LOCKED
                         isCompleted -> StageStatus.COMPLETED
+                        !unitUnlocked -> StageStatus.LOCKED
                         stage.order == 1 || previousStageCompleted -> StageStatus.AVAILABLE
                         else -> StageStatus.LOCKED
                     }
@@ -277,7 +301,9 @@ class SpellingRepository(
                         stage = stage,
                         flaggedReviewIds = reviewIdSet
                     )
-                    val practicedCount = stageItems.count { it.id in practicedItemIds }
+                    val practicedCount = stageItems.count { item ->
+                        item.id in practicedItemIds && (item.unitId == unit.id || isCompleted)
+                    }
                     stageProgressList.add(
                         StageProgressUi(
                             stage = stage,
@@ -292,12 +318,13 @@ class SpellingRepository(
                 val completedInUnit = stageProgressList.count { it.status == StageStatus.COMPLETED }
                 val totalInUnit = stageProgressList.size
                 val isUnitCompleted = totalInUnit > 0 && completedInUnit == totalInUnit
+                val hasUnitOwnActivity = completedInUnit > 0 || unit.id in practicedUnitIds
 
                 val unitStatus = when {
-                    !unitUnlocked -> UnitStatus.LOCKED
                     isUnitCompleted -> UnitStatus.COMPLETED
-                    completedInUnit > 0 || stageProgressList.any { it.practicedItemCount > 0 } -> UnitStatus.IN_PROGRESS
-                    else -> UnitStatus.AVAILABLE
+                    hasUnitOwnActivity -> UnitStatus.IN_PROGRESS
+                    unitUnlocked -> UnitStatus.AVAILABLE
+                    else -> UnitStatus.LOCKED
                 }
 
                 unitProgressList.add(
@@ -311,6 +338,8 @@ class SpellingRepository(
                 )
                 previousUnitCompleted = isUnitCompleted
             }
+
+            val levelProgressList = buildLevelProgressList(curriculum, unitProgressList)
 
             val customWordsByUnit = customWordEntities.groupBy { it.unitId }
             val customWordsById = customWordEntities.associateBy { it.wordId }
@@ -372,6 +401,7 @@ class SpellingRepository(
             val totalStages = curriculum.units.sumOf { it.stages.size }
 
             JourneyOverviewUi(
+                levels = levelProgressList,
                 units = unitProgressList,
                 customUnits = customUnitsUi,
                 skillMasteries = skillMasteries,
@@ -392,6 +422,57 @@ class SpellingRepository(
                 hasStartedJourney = practicedItems.isNotEmpty() || completedStages.isNotEmpty()
             )
         }
+    }
+
+    private fun buildLevelProgressList(
+        curriculum: CurriculumData,
+        unitProgressList: List<UnitProgressUi>
+    ): List<LevelProgressUi> {
+        val unitsByLevelId = unitProgressList.groupBy { it.unit.levelId }
+        val result = mutableListOf<LevelProgressUi>()
+        var previousLevelCompleted = true
+
+        for (level in curriculum.levels.sortedBy { it.order }) {
+            val levelUnits = unitsByLevelId[level.id].orEmpty().sortedBy { it.unit.order }
+            val completedUnits = levelUnits.count { it.status == UnitStatus.COMPLETED }
+            val totalUnits = levelUnits.size
+            val completedStages = levelUnits.sumOf { it.completedStagesCount }
+            val totalStages = levelUnits.sumOf { it.totalStagesCount }
+            val isLevelCompleted = totalUnits > 0 && completedUnits == totalUnits
+            val hasActivity = completedStages > 0 ||
+                levelUnits.any { it.status == UnitStatus.IN_PROGRESS || it.status == UnitStatus.COMPLETED }
+            val levelUnlocked = level.order == 1 || previousLevelCompleted
+
+            val status = when {
+                isLevelCompleted -> LevelStatus.COMPLETED
+                hasActivity -> LevelStatus.IN_PROGRESS
+                levelUnlocked -> LevelStatus.AVAILABLE
+                else -> LevelStatus.LOCKED
+            }
+
+            result.add(
+                LevelProgressUi(
+                    level = level,
+                    status = status,
+                    units = levelUnits,
+                    completedUnitsCount = completedUnits,
+                    totalUnitsCount = totalUnits,
+                    completedStagesCount = completedStages,
+                    totalStagesCount = totalStages
+                )
+            )
+            previousLevelCompleted = isLevelCompleted
+        }
+        return result
+    }
+
+    private suspend fun isUnitSequentiallyUnlocked(curriculum: CurriculumData, unitId: String): Boolean {
+        val targetUnit = curriculum.units.find { it.id == unitId } ?: return false
+        if (targetUnit.order <= 1) return true
+        val completedIds = progressDao.getCompletedStagesSnapshot().map { it.stageId }.toSet()
+        return curriculum.units
+            .filter { it.order < targetUnit.order }
+            .all { prior -> prior.stages.all { st -> st.id in completedIds } }
     }
 
     suspend fun getPracticeItemsForStage(unitId: String, stageId: String): List<PracticeItem> {
@@ -515,12 +596,14 @@ class SpellingRepository(
             )
         )
         val currentMeta = progressDao.getJourneyMeta() ?: JourneyMetaEntity()
+        val curriculum = getCurriculum()
         val isCoreUnit = !item.unitId.startsWith(CUSTOM_UNIT_PREFIX) && item.unitId != "REVIEW" && item.unitId != "SKILL"
+        val updatePointer = isCoreUnit && isUnitSequentiallyUnlocked(curriculum, item.unitId)
         progressDao.upsertJourneyMeta(
             currentMeta.copy(
                 schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
-                lastUnitId = if (isCoreUnit) item.unitId else currentMeta.lastUnitId,
-                lastStageId = if (isCoreUnit) item.stageId else currentMeta.lastStageId,
+                lastUnitId = if (updatePointer) item.unitId else currentMeta.lastUnitId,
+                lastStageId = if (updatePointer) item.stageId else currentMeta.lastStageId,
                 updatedAt = System.currentTimeMillis()
             )
         )
@@ -627,8 +710,13 @@ class SpellingRepository(
             }
         }
 
-        val updatedUnitId = nextUnit?.id ?: unitId
-        val updatedStageId = nextStage?.id ?: nextUnit?.stages?.minByOrNull { it.order }?.id ?: stageId
+        val sequentiallyUnlocked = isUnitSequentiallyUnlocked(curriculum, unitId)
+        val updatedUnitId = if (sequentiallyUnlocked) (nextUnit?.id ?: unitId) else currentMeta.lastUnitId
+        val updatedStageId = if (sequentiallyUnlocked) {
+            nextStage?.id ?: nextUnit?.stages?.minByOrNull { it.order }?.id ?: stageId
+        } else {
+            currentMeta.lastStageId
+        }
 
         progressDao.upsertJourneyMeta(
             currentMeta.copy(

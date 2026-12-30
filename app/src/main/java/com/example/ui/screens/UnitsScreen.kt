@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -43,6 +44,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,10 +59,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
+import com.example.data.model.LevelStatus
 import com.example.data.model.StageStatus
 import com.example.data.model.StageType
 import com.example.data.model.UnitStatus
 import com.example.data.repository.CustomUnitUi
+import com.example.data.repository.LevelProgressUi
 import com.example.data.repository.StageProgressUi
 import com.example.data.repository.UnitProgressUi
 import com.example.ui.ArabicLabels
@@ -73,12 +80,17 @@ import com.example.ui.theme.StarGold
 
 @Composable
 fun UnitsScreen(
-    units: List<UnitProgressUi>,
+    levels: List<LevelProgressUi>,
+    selectedLevelId: String,
+    onSelectLevel: (String) -> Unit,
     customUnits: List<CustomUnitUi>,
-    onOpenUnit: (String) -> Unit,
+    onOpenUnit: (unitId: String, allowFreeExplore: Boolean) -> Unit,
     onStartCustomUnit: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val activeLevel = levels.find { it.level.id == selectedLevelId } ?: levels.firstOrNull()
+    var freeExploreEnabled by rememberSaveable { mutableStateOf(false) }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -86,30 +98,125 @@ fun UnitsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp),
+                .widthIn(max = 720.dp)
+                .testTag("units_screen_list"),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = stringResource(R.string.units_screen_title),
+                        text = stringResource(R.string.levels_screen_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = stringResource(R.string.units_screen_subtitle),
+                        text = stringResource(R.string.levels_screen_subtitle),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            items(units, key = { it.unit.id }) { unitProgress ->
-                UnitFullCard(
-                    unitProgress = unitProgress,
-                    onOpen = { onOpenUnit(unitProgress.unit.id) }
+            // Colorful Level Cards (organized above Units — scales cleanly to 500+ words)
+            items(levels, key = { it.level.id }) { levelProgress ->
+                val isSelected = levelProgress.level.id == activeLevel?.level?.id
+                LevelSelectorCard(
+                    levelProgress = levelProgress,
+                    isSelected = isSelected,
+                    onClick = { onSelectLevel(levelProgress.level.id) }
                 )
+            }
+
+            // Units belonging to the currently selected Level
+            if (activeLevel != null) {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.level_selected_units_title_format,
+                            activeLevel.level.title
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("selected_level_units_header")
+                    )
+                }
+
+                // Friendly optional Free Exploration card when browsing a higher level with locked units
+                val hasLockedUnitsInHigherLevel = activeLevel.level.order > 1 &&
+                    activeLevel.units.any { it.status == UnitStatus.LOCKED }
+                if (activeLevel.status == LevelStatus.LOCKED || hasLockedUnitsInHigherLevel) {
+                    item {
+                        val levelPalette = unitAccentFor(activeLevel.level.accentKey)
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = levelPalette.softContainer.copy(alpha = 0.72f),
+                            border = BorderStroke(1.2.dp, levelPalette.accent.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("level_free_explore_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Explore,
+                                        contentDescription = null,
+                                        tint = levelPalette.accent,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.level_free_explore_banner),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = levelPalette.onSoftContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { freeExploreEnabled = !freeExploreEnabled },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.5.dp, levelPalette.accent),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (freeExploreEnabled) levelPalette.accent else Color.White.copy(alpha = 0.85f),
+                                        contentColor = if (freeExploreEnabled) Color.White else levelPalette.accent
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("free_explore_toggle_button")
+                                ) {
+                                    Text(
+                                        text = if (freeExploreEnabled) {
+                                            stringResource(R.string.level_free_explore_active)
+                                        } else {
+                                            stringResource(R.string.level_free_explore_enable)
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                items(activeLevel.units, key = { it.unit.id }) { unitProgress ->
+                    val allowFreeOpen = (activeLevel.status == LevelStatus.LOCKED || hasLockedUnitsInHigherLevel) &&
+                        freeExploreEnabled
+                    UnitFullCard(
+                        unitProgress = unitProgress,
+                        allowFreeExplore = allowFreeOpen,
+                        onOpen = { onOpenUnit(unitProgress.unit.id, allowFreeOpen) }
+                    )
+                }
             }
 
             if (customUnits.isNotEmpty()) {
@@ -131,6 +238,97 @@ fun UnitsScreen(
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun LevelSelectorCard(
+    levelProgress: LevelProgressUi,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = unitAccentFor(levelProgress.level.accentKey)
+    val isLocked = levelProgress.status == LevelStatus.LOCKED
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = when {
+            isSelected -> palette.softContainer.copy(alpha = 0.72f)
+            isLocked -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
+            else -> MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (isSelected) 2.2.dp else 1.2.dp,
+            color = if (isSelected) palette.accent else palette.accent.copy(alpha = 0.3f)
+        ),
+        tonalElevation = if (isSelected) 3.dp else 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .clickable(onClick = onClick)
+            .testTag("level_card_${levelProgress.level.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                NumberCircleBadge(
+                    number = levelProgress.level.order,
+                    containerColor = palette.accent,
+                    contentColor = Color.White
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = levelProgress.level.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) palette.onSoftContainer else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = levelProgress.level.topicSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isSelected) palette.onSoftContainer.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = stringResource(
+                        R.string.level_units_count_format,
+                        ArabicNumberFormatter.format(levelProgress.totalUnitsCount)
+                    ),
+                    containerColor = if (isSelected) Color.White.copy(alpha = 0.85f) else palette.softContainer,
+                    contentColor = palette.onSoftContainer
+                )
+                LevelStatusChip(status = levelProgress.status, palette = palette)
+            }
+
+            JourneyProgressStrip(
+                label = stringResource(
+                    R.string.level_completed_units_format,
+                    ArabicNumberFormatter.format(levelProgress.completedUnitsCount),
+                    ArabicNumberFormatter.format(levelProgress.totalUnitsCount)
+                ),
+                progress = levelProgress.progressFraction,
+                accentColor = palette.accent
+            )
         }
     }
 }
@@ -253,10 +451,11 @@ private fun CustomUnitFullCard(
 @Composable
 private fun UnitFullCard(
     unitProgress: UnitProgressUi,
+    allowFreeExplore: Boolean,
     onOpen: () -> Unit
 ) {
     val palette = unitAccentFor(unitProgress.unit.accentKey)
-    val isLocked = unitProgress.status == UnitStatus.LOCKED
+    val isLocked = unitProgress.status == UnitStatus.LOCKED && !allowFreeExplore
 
     Surface(
         shape = RoundedCornerShape(26.dp),
@@ -386,10 +585,13 @@ private fun UnitFullCard(
                         .testTag("open_unit_button_${unitProgress.unit.id}")
                 ) {
                     Text(
-                        text = if (unitProgress.status == UnitStatus.COMPLETED) {
-                            stringResource(R.string.unit_revisit_button)
-                        } else {
-                            stringResource(R.string.unit_enter_button)
+                        text = when {
+                            allowFreeExplore && unitProgress.status == UnitStatus.LOCKED ->
+                                stringResource(R.string.unit_free_practice_button)
+                            unitProgress.status == UnitStatus.COMPLETED ->
+                                stringResource(R.string.unit_revisit_button)
+                            else ->
+                                stringResource(R.string.unit_enter_button)
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
@@ -403,6 +605,7 @@ private fun UnitFullCard(
 @Composable
 fun UnitDetailScreen(
     unitProgress: UnitProgressUi,
+    allowFreeExplore: Boolean = false,
     onBack: () -> Unit,
     onStartStage: (stageId: String) -> Unit,
     modifier: Modifier = Modifier
@@ -457,66 +660,66 @@ fun UnitDetailScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-
-            // Unit Overview Banner
-            item {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = palette.softContainer,
-                    border = BorderStroke(1.5.dp, palette.accent.copy(alpha = 0.3f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                // Unit Overview Banner
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.softContainer,
+                        border = BorderStroke(1.5.dp, palette.accent.copy(alpha = 0.3f))
                     ) {
-                        StatusPill(
-                            text = ArabicLabels.difficultyWithTitle(
-                                unitProgress.unit.difficultyLabel,
-                                unitProgress.unit.difficultyLevel
-                            ),
-                            containerColor = Color.White.copy(alpha = 0.85f),
-                            contentColor = palette.onSoftContainer
-                        )
-                        Text(
-                            text = unitProgress.unit.description,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = palette.onSoftContainer
-                        )
-                        JourneyProgressStrip(
-                            label = stringResource(
-                                R.string.unit_completed_stages_format,
-                                ArabicNumberFormatter.format(unitProgress.completedStagesCount),
-                                ArabicNumberFormatter.format(unitProgress.totalStagesCount)
-                            ),
-                            progress = unitProgress.progressFraction,
-                            accentColor = palette.accent
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StatusPill(
+                                text = ArabicLabels.difficultyWithTitle(
+                                    unitProgress.unit.difficultyLabel,
+                                    unitProgress.unit.difficultyLevel
+                                ),
+                                containerColor = Color.White.copy(alpha = 0.85f),
+                                contentColor = palette.onSoftContainer
+                            )
+                            Text(
+                                text = unitProgress.unit.description,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.onSoftContainer
+                            )
+                            JourneyProgressStrip(
+                                label = stringResource(
+                                    R.string.unit_completed_stages_format,
+                                    ArabicNumberFormatter.format(unitProgress.completedStagesCount),
+                                    ArabicNumberFormatter.format(unitProgress.totalStagesCount)
+                                ),
+                                progress = unitProgress.progressFraction,
+                                accentColor = palette.accent
+                            )
+                        }
                     }
                 }
-            }
 
-            item {
-                Text(
-                    text = stringResource(R.string.unit_path_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+                item {
+                    Text(
+                        text = stringResource(R.string.unit_path_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
 
-            itemsIndexed(unitProgress.stages, key = { _, st -> st.stage.id }) { index, stageProgress ->
-                StagePathCard(
-                    stageProgress = stageProgress,
-                    accentColor = palette.accent,
-                    softColor = palette.softContainer,
-                    isLast = index == unitProgress.stages.lastIndex,
-                    onStart = { onStartStage(stageProgress.stage.id) }
-                )
-            }
+                itemsIndexed(unitProgress.stages, key = { _, st -> st.stage.id }) { index, stageProgress ->
+                    StagePathCard(
+                        stageProgress = stageProgress,
+                        allowFreeExplore = allowFreeExplore,
+                        accentColor = palette.accent,
+                        softColor = palette.softContainer,
+                        isLast = index == unitProgress.stages.lastIndex,
+                        onStart = { onStartStage(stageProgress.stage.id) }
+                    )
+                }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
-        }
+                item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
         }
     }
 }
@@ -524,13 +727,19 @@ fun UnitDetailScreen(
 @Composable
 private fun StagePathCard(
     stageProgress: StageProgressUi,
+    allowFreeExplore: Boolean,
     accentColor: Color,
     softColor: Color,
     isLast: Boolean,
     onStart: () -> Unit
 ) {
-    val isLocked = stageProgress.status == StageStatus.LOCKED
-    val isCompleted = stageProgress.status == StageStatus.COMPLETED
+    val effectiveStatus = if (allowFreeExplore && stageProgress.status == StageStatus.LOCKED) {
+        StageStatus.AVAILABLE
+    } else {
+        stageProgress.status
+    }
+    val isLocked = effectiveStatus == StageStatus.LOCKED
+    val isCompleted = effectiveStatus == StageStatus.COMPLETED
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -547,7 +756,7 @@ private fun StagePathCard(
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(
-                        when (stageProgress.status) {
+                        when (effectiveStatus) {
                             StageStatus.COMPLETED -> MeadowSuccess
                             StageStatus.AVAILABLE -> accentColor
                             StageStatus.LOCKED -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
@@ -556,7 +765,7 @@ private fun StagePathCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = when (stageProgress.status) {
+                    imageVector = when (effectiveStatus) {
                         StageStatus.COMPLETED -> Icons.Rounded.CheckCircle
                         StageStatus.LOCKED -> Icons.Rounded.Lock
                         StageStatus.AVAILABLE -> stageIconFor(stageProgress.stage.stageType)
@@ -585,8 +794,8 @@ private fun StagePathCard(
             color = if (isLocked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
             else MaterialTheme.colorScheme.surface,
             border = BorderStroke(
-                width = if (stageProgress.status == StageStatus.AVAILABLE) 2.dp else 1.dp,
-                color = when (stageProgress.status) {
+                width = if (effectiveStatus == StageStatus.AVAILABLE) 2.dp else 1.dp,
+                color = when (effectiveStatus) {
                     StageStatus.COMPLETED -> MeadowSuccess.copy(alpha = 0.45f)
                     StageStatus.AVAILABLE -> accentColor
                     StageStatus.LOCKED -> MaterialTheme.colorScheme.outlineVariant
@@ -608,17 +817,17 @@ private fun StagePathCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StatusPill(
-                        text = when (stageProgress.status) {
+                        text = when (effectiveStatus) {
                             StageStatus.COMPLETED -> stringResource(R.string.stage_status_completed)
                             StageStatus.AVAILABLE -> stringResource(R.string.stage_status_open)
                             StageStatus.LOCKED -> stringResource(R.string.stage_status_locked)
                         },
-                        containerColor = when (stageProgress.status) {
+                        containerColor = when (effectiveStatus) {
                             StageStatus.COMPLETED -> MeadowSuccessContainer
                             StageStatus.AVAILABLE -> softColor
                             StageStatus.LOCKED -> MaterialTheme.colorScheme.surfaceVariant
                         },
-                        contentColor = when (stageProgress.status) {
+                        contentColor = when (effectiveStatus) {
                             StageStatus.COMPLETED -> Color(0xFF0A472A)
                             StageStatus.AVAILABLE -> accentColor
                             StageStatus.LOCKED -> MaterialTheme.colorScheme.onSurfaceVariant
