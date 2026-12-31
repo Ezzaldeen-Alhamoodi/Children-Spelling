@@ -45,6 +45,46 @@
     <string name="gold_coins_rule_daily">+٣٠ عملة ذهبية عند إنجاز هدف اليوم</string>
     <string name="gold_coins_dialog_close">رائع، سأجمع المزيد!</string>
 
+    <!-- Student Profile («ملفي الشخصي») -->
+    <string name="profile_screen_title">ملفي الشخصي</string>
+    <string name="profile_screen_subtitle">خصّص اسمك وشخصيتك ولون التطبيق المفضّل</string>
+    <string name="profile_name_section_title">اسمي في التطبيق</string>
+    <string name="profile_name_label">اكتب اسمك الأول هنا</string>
+    <string name="profile_name_placeholder">مثال: أحمد أو سارة…</string>
+    <string name="profile_name_helper">يمكنك تركه فارغاً ليظهر الترحيب الافتراضي «أهلاً بك يا عبقري!»</string>
+    <string name="profile_name_counter_format">%1$s / %2$s حرفاً</string>
+    <string name="profile_save_name_button">حفظ الاسم</string>
+    <string name="profile_name_saved_confirmation">تم حفظ اسمك بنجاح!</string>
+    <string name="profile_stats_title">ملخص إنجازاتك</string>
+    <string name="profile_stat_stars">النجوم</string>
+    <string name="profile_stat_coins">العملات الذهبية</string>
+    <string name="profile_stat_daily_goal">هدف اليوم</string>
+    <string name="profile_stat_completed_lessons">الدروس المكتملة</string>
+    <string name="profile_equipped_theme_format">المظهر الحالي: %1$s</string>
+    <string name="profile_open_shop_button">افتح متجر العبقري</string>
+    <string name="home_profile_tap_hint">ملفي الشخصي</string>
+
+    <!-- Genius Shop («متجر العبقري») -->
+    <string name="shop_screen_title">متجر العبقري</string>
+    <string name="shop_screen_subtitle">استبدل عملاتك الذهبية بشخصيات ممتعة وألوان رائعة وألقاب مميزة</string>
+    <string name="shop_tab_avatars">الشخصيات</string>
+    <string name="shop_tab_themes">الألوان والخلفيات</string>
+    <string name="shop_tab_titles">الألقاب والأوسمة</string>
+    <string name="shop_buy_button">شراء</string>
+    <string name="shop_equip_button">تفعيل</string>
+    <string name="shop_owned_badge">مملوك</string>
+    <string name="shop_equipped_badge">مُفعّل حالياً</string>
+    <string name="shop_free_badge">مجاني</string>
+    <string name="shop_price_coins_format">%1$s عملة ذهبية</string>
+    <string name="shop_confirm_purchase_title">تأكيد الشراء</string>
+    <string name="shop_confirm_purchase_message_format">هل تريد شراء «%1$s» مقابل %2$s عملة ذهبية؟</string>
+    <string name="shop_confirm_purchase_button">تأكيد الشراء</string>
+    <string name="shop_cancel_button">إلغاء</string>
+    <string name="shop_insufficient_title">واصل جمع العملات يا بطل!</string>
+    <string name="shop_insufficient_message_format">تحتاج إلى %1$s عملة إضافية! واصل التدريب لتجمعها</string>
+    <string name="shop_insufficient_ok">حسناً، سأواصل التدريب!</string>
+    <string name="shop_how_to_earn_hint">اكسب +٥ عملات لكل إجابة صحيحة، و+٢٠ عملة لكل مرحلة، و+٣٠ عملة لإنجاز هدف اليوم!</string>
+
     <!-- Celebration Audio Toggle -->
     <string name="sound_enabled_notice">تم تشغيل أصوات التشجيع والاحتفال</string>
     <string name="sound_muted_notice">تم كتم أصوات التشجيع والاحتفال</string>
@@ -194,7 +234,7 @@
     <string name="progress_units_breakdown_title">تقدم كل وحدة</string>
     <string name="progress_reset_button">إعادة ضبط التقدم</string>
     <string name="progress_reset_dialog_title">تأكيد إعادة الضبط</string>
-    <string name="progress_reset_dialog_message">هل أنت متأكد من رغبتك في إعادة ضبط التقدم؟ سيتم مسح النجوم والمراحل المكتملة وقائمة المراجعة والبدء من جديد.</string>
+    <string name="progress_reset_dialog_message">هل أنت متأكد من رغبتك في إعادة ضبط التقدم؟ سيتم مسح النجوم والعملات الذهبية ومشتريات متجر العبقري والمراحل المكتملة وقائمة المراجعة، وإعادة اسم الطالب والشخصية واللون واللقب إلى الإعدادات التأسيسية والبدء من جديد.</string>
     <string name="progress_reset_confirm">نعم، أعد الضبط</string>
     <string name="progress_reset_cancel">إلغاء</string>
     <string name="progress_reset_done">تمت إعادة ضبط التقدم بنجاح، هيا نبدأ رحلة جديدة!</string>
@@ -281,4 +321,7 @@
     <string name="cd_about_app_icon">حول التطبيق</string>
     <string name="cd_sound_on_icon">أصوات التشجيع مفعّلة، اضغط للكتم</string>
     <string name="cd_sound_off_icon">أصوات التشجيع مكتومة، اضغط للتشغيل</string>
+    <string name="cd_open_profile">فتح ملفي الشخصي</string>
+    <string name="cd_open_shop">فتح متجر العبقري</string>
+    <string name="cd_clear_name">مسح الاسم</string>
 </resources>

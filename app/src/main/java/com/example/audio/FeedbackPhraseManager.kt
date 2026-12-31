@@ -1,10 +1,11 @@
 package com.example.audio
 
+import com.example.data.model.ShopCatalog
 import kotlin.random.Random
 
 /**
  * Anti-repetition shuffle-bag manager for warm, child-friendly Modern Standard Arabic
- * spoken and written encouragement phrases.
+ * spoken and written encouragement phrases, with light natural student-name personalization.
  */
 class FeedbackPhraseManager(
     private val random: Random = Random.Default
@@ -14,25 +15,59 @@ class FeedbackPhraseManager(
 
     private var lastPraise: String? = null
     private var lastMistake: String? = null
+    private var praiseCallCount: Int = 0
+    private var mistakeCallCount: Int = 0
 
     @Synchronized
-    fun nextPraise(): String {
+    fun nextPraise(studentName: String = ""): String {
         if (praiseBag.isEmpty()) {
             refillBag(source = PRAISE_PHRASES, target = praiseBag, lastReturned = lastPraise)
         }
         val phrase = praiseBag.removeFirst()
         lastPraise = phrase
-        return phrase
+        praiseCallCount += 1
+
+        val cleanName = ShopCatalog.sanitizeStudentName(studentName)
+        return if (cleanName.isNotEmpty() && praiseCallCount % 2 == 1) {
+            personalizePhrase(phrase = phrase, cleanName = cleanName)
+        } else {
+            phrase
+        }
     }
 
     @Synchronized
-    fun nextMistake(): String {
+    fun nextMistake(studentName: String = ""): String {
         if (mistakeBag.isEmpty()) {
             refillBag(source = MISTAKE_PHRASES, target = mistakeBag, lastReturned = lastMistake)
         }
         val phrase = mistakeBag.removeFirst()
         lastMistake = phrase
-        return phrase
+        mistakeCallCount += 1
+
+        val cleanName = ShopCatalog.sanitizeStudentName(studentName)
+        return if (cleanName.isNotEmpty() && mistakeCallCount % 3 == 1) {
+            personalizePhrase(phrase = phrase, cleanName = cleanName)
+        } else {
+            phrase
+        }
+    }
+
+    fun dailyGoalCelebrationSpeech(studentName: String = ""): String {
+        val cleanName = ShopCatalog.sanitizeStudentName(studentName)
+        return if (cleanName.isNotEmpty()) {
+            "أنجزت هدف اليوم يا $cleanName! بارك الله فيك!"
+        } else {
+            DAILY_GOAL_CELEBRATION_SPEECH
+        }
+    }
+
+    private fun personalizePhrase(phrase: String, cleanName: String): String {
+        return when {
+            phrase.contains("يا بطل الإملاء") -> phrase.replaceFirst("يا بطل الإملاء", "يا $cleanName")
+            phrase.contains("يا عبقري") -> phrase.replaceFirst("يا عبقري", "يا $cleanName")
+            phrase.contains("يا بطل") -> phrase.replaceFirst("يا بطل", "يا $cleanName")
+            else -> "يا $cleanName، $phrase"
+        }
     }
 
     private fun refillBag(

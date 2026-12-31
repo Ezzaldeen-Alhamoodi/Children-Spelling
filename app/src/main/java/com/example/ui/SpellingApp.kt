@@ -59,18 +59,20 @@ import androidx.navigation.navArgument
 import com.example.R
 import com.example.data.model.ArabicNumberFormatter
 import com.example.ui.components.AboutAppDialog
-import com.example.ui.components.GoldCoinsDialog
 import com.example.ui.components.ParentMathLockDialog
 import com.example.ui.screens.CustomUnitEditorScreen
+import com.example.ui.screens.GeniusShopScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ParentModeScreen
 import com.example.ui.screens.PracticeScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProgressScreen
 import com.example.ui.screens.ReviewScreen
 import com.example.ui.screens.SubjectDetailScreen
 import com.example.ui.screens.SubjectsHubScreen
 import com.example.ui.screens.UnitDetailScreen
 import com.example.ui.screens.UnitsScreen
+import com.example.ui.theme.RihlatAlImlaTheme
 import com.example.viewmodel.SpellingViewModel
 
 object AppRoutes {
@@ -84,6 +86,8 @@ object AppRoutes {
     const val PROGRESS = "progress"
     const val PARENT_MODE = "parent_mode"
     const val CUSTOM_UNIT_EDITOR = "custom_unit_editor?unitId={unitId}"
+    const val PROFILE = "profile"
+    const val SHOP = "shop"
 
     fun subjectDetail(subjectId: String): String = "subject/$subjectId"
     fun unitDetail(unitId: String, freeExplore: Boolean = false): String =
@@ -153,7 +157,6 @@ fun SpellingApp(
     val snackbarHostState = remember { SnackbarHostState() }
     var showParentLockDialog by remember { mutableStateOf(false) }
     var showAboutAppDialog by remember { mutableStateOf(false) }
-    var showGoldCoinsDialog by remember { mutableStateOf(false) }
     var selectedLevelId by rememberSaveable { mutableStateOf("L01") }
 
     LaunchedEffect(statusBanner) {
@@ -163,34 +166,11 @@ fun SpellingApp(
         }
     }
 
-    if (showParentLockDialog) {
-        ParentMathLockDialog(
-            onDismiss = { showParentLockDialog = false },
-            onUnlocked = {
-                showParentLockDialog = false
-                viewModel.stopAudio()
-                navController.navigate(AppRoutes.PARENT_MODE) {
-                    launchSingleTop = true
-                }
-            }
-        )
-    }
-
-    if (showAboutAppDialog) {
-        AboutAppDialog(
-            onDismiss = { showAboutAppDialog = false }
-        )
-    }
-
-    if (showGoldCoinsDialog) {
-        GoldCoinsDialog(
-            goldCoins = overview.goldCoins,
-            onDismiss = { showGoldCoinsDialog = false }
-        )
-    }
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: AppRoutes.HOME
+    LaunchedEffect(currentRoute) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
     val showTopLevelNav = currentRoute in setOf(
         AppRoutes.HOME,
         AppRoutes.UNITS,
@@ -210,13 +190,33 @@ fun SpellingApp(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useNavRail = maxWidth >= 600.dp
+    RihlatAlImlaTheme(selectedThemeId = overview.selectedThemeId) {
+        if (showParentLockDialog) {
+            ParentMathLockDialog(
+                onDismiss = { showParentLockDialog = false },
+                onUnlocked = {
+                    showParentLockDialog = false
+                    viewModel.stopAudio()
+                    navController.navigate(AppRoutes.PARENT_MODE) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        if (showAboutAppDialog) {
+            AboutAppDialog(
+                onDismiss = { showAboutAppDialog = false }
+            )
+        }
+
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val useNavRail = maxWidth >= 600.dp
+
+            Scaffold(
+                contentWindowInsets = WindowInsets.safeDrawing,
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (showTopLevelNav && !useNavRail) {
                     NavigationBar(
@@ -316,8 +316,17 @@ fun SpellingApp(
                             onOpenAboutApp = {
                                 showAboutAppDialog = true
                             },
-                            onOpenGoldCoinsDialog = {
-                                showGoldCoinsDialog = true
+                            onOpenProfile = {
+                                viewModel.stopAudio()
+                                navController.navigate(AppRoutes.PROFILE) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenShop = {
+                                viewModel.stopAudio()
+                                navController.navigate(AppRoutes.SHOP) {
+                                    launchSingleTop = true
+                                }
                             },
                             onToggleCelebrationAudio = {
                                 viewModel.toggleCelebrationAudio()
@@ -557,8 +566,38 @@ fun SpellingApp(
                             onStatusMessage = { msg -> viewModel.showStatusMessage(msg) }
                         )
                     }
+
+                    composable(AppRoutes.PROFILE) {
+                        ProfileScreen(
+                            overview = overview,
+                            onBack = { navController.popBackStack() },
+                            onSaveStudentName = { rawName, onSaved ->
+                                viewModel.saveStudentName(rawName, onSaved)
+                            },
+                            onOpenShop = {
+                                viewModel.stopAudio()
+                                navController.navigate(AppRoutes.SHOP) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.SHOP) {
+                        GeniusShopScreen(
+                            overview = overview,
+                            onBack = { navController.popBackStack() },
+                            onPurchaseItem = { itemId, onResult ->
+                                viewModel.purchaseShopItem(itemId, onResult)
+                            },
+                            onEquipItem = { itemId, onResult ->
+                                viewModel.equipShopItem(itemId, onResult)
+                            }
+                        )
+                    }
                 }
             }
+        }
         }
     }
 }

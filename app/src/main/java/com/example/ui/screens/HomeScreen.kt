@@ -65,12 +65,12 @@ import com.example.data.repository.JourneyOverviewUi
 import com.example.data.repository.LevelProgressUi
 import com.example.data.repository.UnitProgressUi
 import com.example.ui.components.DailyGoalIllustration
-import com.example.ui.components.GeniusMascotIllustration
 import com.example.ui.components.GoldCoinsCounterBadge
 import com.example.ui.components.JourneyProgressStrip
 import com.example.ui.components.NumberCircleBadge
 import com.example.ui.components.StarCounterBadge
 import com.example.ui.components.StatusPill
+import com.example.ui.components.StudentAvatarIllustration
 import com.example.ui.components.TrackSpellingIllustration
 import com.example.ui.components.TrackSubjectsIllustration
 import com.example.ui.components.UnitAccentPalette
@@ -81,6 +81,7 @@ import com.example.ui.theme.SkyIndigo
 import com.example.ui.theme.SkyIndigoContainer
 import com.example.ui.theme.StarGold
 import com.example.ui.theme.StarGoldSoft
+import com.example.ui.theme.themeHeroGradientColors
 
 @Composable
 fun HomeScreen(
@@ -93,7 +94,8 @@ fun HomeScreen(
     onViewAllLevels: () -> Unit,
     onOpenParentMode: () -> Unit,
     onOpenAboutApp: () -> Unit,
-    onOpenGoldCoinsDialog: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenShop: () -> Unit = {},
     onToggleCelebrationAudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -189,7 +191,80 @@ fun HomeScreen(
                         }
                     }
 
-                    // Spacious Rewards Row (Stars + Tappable Gold Coins) — clean on narrow 360dp phones
+                    // Friendly Student Profile Card (Avatar + Warm Greeting + Equipped Title)
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)),
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 64.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable(onClick = onOpenProfile)
+                            .testTag("home_profile_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                    .padding(2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                StudentAvatarIllustration(
+                                    avatarId = overview.selectedAvatarId,
+                                    modifier = Modifier.size(46.dp),
+                                    showLetterBadge = false
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = overview.greetingText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("home_greeting_text")
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StatusPill(
+                                        text = overview.equippedTitle.title,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.testTag("home_equipped_title_pill")
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.home_profile_tap_hint),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = stringResource(R.string.cd_open_profile),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    // Spacious Rewards Row (Stars + Tappable Gold Coins → Genius Shop)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -201,7 +276,7 @@ fun HomeScreen(
                         )
                         GoldCoinsCounterBadge(
                             coinsCount = overview.goldCoins,
-                            onClick = onOpenGoldCoinsDialog,
+                            onClick = onOpenShop,
                             modifier = Modifier.testTag("home_gold_coins_badge")
                         )
                     }
@@ -872,17 +947,13 @@ private fun HeroJourneyCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Playful Storybook Banner with «عبقري الإملاء» Smiling Child Mascot & Letter «ض»
+            // Playful Storybook Banner with Student's Equipped Avatar & Dynamic Theme Gradient
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF0C8B7E),
-                                Color(0xFF14A392),
-                                Color(0xFF0A6B64)
-                            )
+                            colors = themeHeroGradientColors(overview.selectedThemeId)
                         )
                     )
                     .padding(horizontal = 18.dp, vertical = 16.dp)
@@ -892,7 +963,8 @@ private fun HeroJourneyCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    GeniusMascotIllustration(
+                    StudentAvatarIllustration(
+                        avatarId = overview.selectedAvatarId,
                         modifier = Modifier
                             .size(116.dp)
                             .testTag("home_genius_mascot"),

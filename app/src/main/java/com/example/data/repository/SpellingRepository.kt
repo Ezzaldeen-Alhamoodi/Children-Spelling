@@ -20,6 +20,10 @@ import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
 import com.example.data.model.SelfAssessmentStatus
 import com.example.data.model.SentenceItem
+import com.example.data.model.ShopCatalog
+import com.example.data.model.ShopEquipResult
+import com.example.data.model.ShopItem
+import com.example.data.model.ShopPurchaseResult
 import com.example.data.model.StageInfo
 import com.example.data.model.StageStatus
 import com.example.data.model.StageType
@@ -154,8 +158,28 @@ data class JourneyOverviewUi(
     val dailyLessonsCompleted: Int = 0,
     val dailyGoalTarget: Int = JourneyMetaEntity.DEFAULT_DAILY_GOAL_TARGET,
     val dailyGoalBonusClaimed: Boolean = false,
-    val celebrationAudioEnabled: Boolean = true
+    val celebrationAudioEnabled: Boolean = true,
+    val studentName: String = "",
+    val selectedAvatarId: String = ShopCatalog.DEFAULT_AVATAR_ID,
+    val selectedThemeId: String = ShopCatalog.DEFAULT_THEME_ID,
+    val selectedTitleId: String = ShopCatalog.DEFAULT_TITLE_ID,
+    val ownedShopItemIds: Set<String> = ShopCatalog.starterItemIds
 ) {
+    val greetingText: String
+        get() = ShopCatalog.greetingFor(studentName)
+
+    val displayName: String
+        get() = ShopCatalog.displayNameOrFallback(studentName)
+
+    val equippedAvatar: ShopItem
+        get() = ShopCatalog.avatarById(selectedAvatarId)
+
+    val equippedTheme: ShopItem
+        get() = ShopCatalog.themeById(selectedThemeId)
+
+    val equippedTitle: ShopItem
+        get() = ShopCatalog.titleById(selectedTitleId)
+
     val isDailyGoalReached: Boolean
         get() = dailyGoalTarget > 0 && dailyLessonsCompleted >= dailyGoalTarget
 
@@ -317,7 +341,12 @@ class SpellingRepository(
             dailyLessonsCompleted = 0,
             dailyGoalTarget = JourneyMetaEntity.DEFAULT_DAILY_GOAL_TARGET,
             dailyGoalBonusClaimed = false,
-            celebrationAudioEnabled = true
+            celebrationAudioEnabled = true,
+            studentName = "",
+            selectedAvatarId = ShopCatalog.DEFAULT_AVATAR_ID,
+            selectedThemeId = ShopCatalog.DEFAULT_THEME_ID,
+            selectedTitleId = ShopCatalog.DEFAULT_TITLE_ID,
+            ownedShopItemIds = ShopCatalog.starterItemIds
         )
     }
 
@@ -495,11 +524,25 @@ class SpellingRepository(
             val totalStages = allCombinedUnits.sumOf { it.stages.size }
 
             val todayDate = currentDateProvider()
-            val isSameDay = journeyMeta?.dailyGoalDate == todayDate
-            val effectiveDailyLessons = if (isSameDay) (journeyMeta?.dailyLessonsCompleted ?: 0) else 0
+            val isSameDay = journeyMeta != null && journeyMeta.dailyGoalDate == todayDate
+            val effectiveDailyLessons = if (isSameDay) journeyMeta.dailyLessonsCompleted else 0
             val effectiveDailyTarget = (journeyMeta?.dailyGoalTarget ?: JourneyMetaEntity.DEFAULT_DAILY_GOAL_TARGET)
                 .coerceAtLeast(1)
-            val effectiveDailyBonusClaimed = if (isSameDay) (journeyMeta?.dailyGoalBonusClaimed ?: false) else false
+            val effectiveDailyBonusClaimed = if (isSameDay) journeyMeta.dailyGoalBonusClaimed else false
+
+            val ownedShopIds = ShopCatalog.parseOwnedIds(
+                journeyMeta?.ownedShopItemIds ?: ShopCatalog.STARTER_OWNED_IDS_CSV
+            )
+            val safeAvatarId = journeyMeta?.selectedAvatarId
+                ?.takeIf { it in ownedShopIds && ShopCatalog.findById(it)?.id == it }
+                ?: ShopCatalog.DEFAULT_AVATAR_ID
+            val safeThemeId = journeyMeta?.selectedThemeId
+                ?.takeIf { it in ownedShopIds && ShopCatalog.findById(it)?.id == it }
+                ?: ShopCatalog.DEFAULT_THEME_ID
+            val safeTitleId = journeyMeta?.selectedTitleId
+                ?.takeIf { it in ownedShopIds && ShopCatalog.findById(it)?.id == it }
+                ?: ShopCatalog.DEFAULT_TITLE_ID
+            val cleanStudentName = ShopCatalog.sanitizeStudentName(journeyMeta?.studentName.orEmpty())
 
             JourneyOverviewUi(
                 levels = levelProgressList,
@@ -527,7 +570,12 @@ class SpellingRepository(
                 dailyLessonsCompleted = effectiveDailyLessons,
                 dailyGoalTarget = effectiveDailyTarget,
                 dailyGoalBonusClaimed = effectiveDailyBonusClaimed,
-                celebrationAudioEnabled = journeyMeta?.celebrationAudioEnabled ?: true
+                celebrationAudioEnabled = journeyMeta?.celebrationAudioEnabled ?: true,
+                studentName = cleanStudentName,
+                selectedAvatarId = safeAvatarId,
+                selectedThemeId = safeThemeId,
+                selectedTitleId = safeTitleId,
+                ownedShopItemIds = ownedShopIds
             )
         }
     }
@@ -880,6 +928,22 @@ class SpellingRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun saveStudentName(rawName: String): String {
+        val cleanName = ShopCatalog.sanitizeStudentName(rawName)
+        progressDao.updateStudentNameAtomic(cleanName = cleanName)
+        return cleanName
+    }
+
+    suspend fun purchaseShopItem(itemId: String): ShopPurchaseResult {
+        val item = ShopCatalog.findById(itemId) ?: return ShopPurchaseResult.ItemNotFound
+        return progressDao.purchaseShopItemAtomic(item = item)
+    }
+
+    suspend fun equipShopItem(itemId: String): ShopEquipResult {
+        val item = ShopCatalog.findById(itemId) ?: return ShopEquipResult.ItemNotFound
+        return progressDao.equipShopItemAtomic(item = item)
     }
 
     suspend fun toggleReviewItem(item: PracticeItem): Boolean {

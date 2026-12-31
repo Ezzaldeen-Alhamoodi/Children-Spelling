@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -11,9 +12,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.db.SpellingDatabase
 import com.example.ui.components.MathLockChallenge
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -22,7 +26,22 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class MainActivityUiRobolectricTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val databaseResetRule = object : ExternalResource() {
+        override fun before() {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            SpellingDatabase.resetInstanceForTests()
+            context.deleteDatabase(SpellingDatabase.DB_NAME)
+        }
+
+        override fun after() {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            SpellingDatabase.resetInstanceForTests()
+            context.deleteDatabase(SpellingDatabase.DB_NAME)
+        }
+    }
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
@@ -860,18 +879,18 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("home_daily_goal_progress_text").assertIsDisplayed()
         composeRule.onNodeWithText("٠ / ٢").assertIsDisplayed()
 
-        // 2. Tap Gold Coins badge -> friendly Arabic teaser dialog mentioning «متجر العبقري» opens & closes
+        // 2. Tap Gold Coins badge -> opens full «متجر العبقري» screen & navigates back cleanly
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_gold_coins_badge"))
         composeRule.onNodeWithTag("home_gold_coins_badge").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gold_coins_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("gold_coins_dialog_teaser_text")
-            .assertTextContains("متجر العبقري", substring = true)
-        composeRule.onNodeWithTag("gold_coins_dialog_close_button").performClick()
+        composeRule.onNodeWithTag("genius_shop_screen").assertIsDisplayed()
+        composeRule.onNodeWithText("متجر العبقري").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_back_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("gold_coins_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("genius_shop_screen").assertDoesNotExist()
 
         // 3. Sound toggle button on Home screen is accessible and toggleable
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_sound_toggle_button"))
         composeRule.onNodeWithTag("home_sound_toggle_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_sound_toggle_button").performClick()
@@ -896,5 +915,85 @@ class MainActivityUiRobolectricTest {
         composeRule.onNodeWithTag("home_gold_coins_badge")
             .assertIsDisplayed()
             .assertTextContains("٥", substring = true)
+    }
+
+    @Test
+    fun studentProfileNameEditAndGeniusShopUiWorkflow() {
+        composeRule.waitForIdle()
+
+        // 1. Default Home screen shows fallback warm greeting «أهلاً بك يا عبقري!» and tappable Profile card
+        composeRule.onNodeWithTag("home_profile_card")
+            .assertIsDisplayed()
+            .assertTextContains("أهلاً بك يا عبقري!", substring = true)
+            .assertTextContains("بطل الإملاء", substring = true)
+
+        // 2. Tap Profile card -> opens «ملفي الشخصي», enter & save student name «سارة»
+        composeRule.onNodeWithTag("home_profile_card").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_name_input"))
+        composeRule.onNodeWithTag("profile_name_input").performTextInput("سارة")
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_save_name_button"))
+        composeRule.onNodeWithTag("profile_save_name_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            runCatching {
+                composeRule.onNodeWithTag("profile_list")
+                    .performScrollToNode(hasTestTag("profile_name_saved_banner"))
+                composeRule.onNodeWithTag("profile_name_saved_banner").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
+        composeRule.onNodeWithTag("profile_name_saved_banner")
+            .assertTextContains("تم حفظ اسمك بنجاح!")
+
+        // 3. Return to Home -> personalized greeting «أهلاً بك يا سارة!» is displayed immediately
+        composeRule.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_back_button"))
+        composeRule.onNodeWithTag("profile_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_profile_card"))
+        composeRule.onNodeWithTag("home_profile_card")
+            .assertIsDisplayed()
+            .assertTextContains("أهلاً بك يا سارة!", substring = true)
+
+        // 4. Open «متجر العبقري» from Home Gold Coins badge -> inspect all 3 tabs and insufficient-coins guard
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_gold_coins_badge"))
+        composeRule.onNodeWithTag("home_gold_coins_badge").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("genius_shop_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_gold_coins_balance").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_tab_avatars").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_tab_themes").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_tab_titles").assertIsDisplayed()
+
+        // Starter avatar is equipped; tapping buy on locked avatar with 0 coins shows encouraging Arabic message
+        composeRule.onNodeWithTag("shop_items_list")
+            .performScrollToNode(hasTestTag("shop_item_card_avatar_little_genius"))
+        composeRule.onNodeWithTag("shop_item_equipped_avatar_little_genius").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("shop_items_list")
+            .performScrollToNode(hasTestTag("shop_item_buy_avatar_smart_explorer"))
+        composeRule.onNodeWithTag("shop_item_buy_avatar_smart_explorer").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shop_insufficient_coins_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("shop_insufficient_message_text")
+            .assertTextContains("تحتاج إلى ٤٠ عملة إضافية! واصل التدريب لتجمعها")
+        composeRule.onNodeWithTag("shop_insufficient_ok_button").performClick()
+        composeRule.waitForIdle()
+
+        // Switch to Themes tab -> starter theme «الصباح المشرق» is equipped
+        composeRule.onNodeWithTag("shop_items_list").performScrollToNode(hasTestTag("shop_tab_themes"))
+        composeRule.onNodeWithTag("shop_tab_themes").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shop_items_list")
+            .performScrollToNode(hasTestTag("shop_item_card_theme_bright_morning"))
+        composeRule.onNodeWithTag("shop_item_equipped_theme_bright_morning").assertIsDisplayed()
+
+        // Switch to Titles tab -> starter title «بطل الإملاء» is equipped
+        composeRule.onNodeWithTag("shop_items_list").performScrollToNode(hasTestTag("shop_tab_titles"))
+        composeRule.onNodeWithTag("shop_tab_titles").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shop_items_list")
+            .performScrollToNode(hasTestTag("shop_item_card_title_spelling_hero"))
+        composeRule.onNodeWithTag("shop_item_equipped_title_spelling_hero").assertIsDisplayed()
     }
 }

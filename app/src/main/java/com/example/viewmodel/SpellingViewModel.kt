@@ -15,10 +15,13 @@ import com.example.data.backup.SpellingBackupPayload
 import com.example.data.dictation.ArabicDictationComparator
 import com.example.data.dictation.SentenceComparisonResult
 import com.example.data.dictation.WordComparisonResult
+import com.example.data.model.ArabicNumberFormatter
 import com.example.data.model.PracticeInputMode
 import com.example.data.model.PracticeItem
 import com.example.data.model.PracticeItemType
 import com.example.data.model.SelfAssessmentStatus
+import com.example.data.model.ShopEquipResult
+import com.example.data.model.ShopPurchaseResult
 import com.example.data.model.StageType
 import com.example.data.repository.CustomWordDraft
 import com.example.data.repository.JourneyOverviewUi
@@ -425,6 +428,72 @@ class SpellingViewModel(
         }
     }
 
+    fun saveStudentName(rawName: String, onSaved: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                val cleanName = repository.saveStudentName(rawName)
+                _statusBannerMessage.value = "تم حفظ اسمك بنجاح!"
+                onSaved(cleanName)
+            }.onFailure {
+                _statusBannerMessage.value = ArabicLabels.GENERIC_SAVE_ERROR
+            }
+        }
+    }
+
+    fun purchaseShopItem(
+        itemId: String,
+        onResult: (ShopPurchaseResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                val result = repository.purchaseShopItem(itemId)
+                when (result) {
+                    is ShopPurchaseResult.Success -> {
+                        _statusBannerMessage.value = "مبارك! اشتريت «${result.item.title}» بنجاح، يمكنك تفعيله الآن!"
+                    }
+                    is ShopPurchaseResult.InsufficientCoins -> {
+                        val missing = ArabicNumberFormatter.format(result.missingCoins)
+                        _statusBannerMessage.value = "تحتاج إلى $missing عملة إضافية! واصل التدريب لتجمعها"
+                    }
+                    is ShopPurchaseResult.AlreadyOwned -> {
+                        _statusBannerMessage.value = "أنت تملك «${result.item.title}» بالفعل!"
+                    }
+                    ShopPurchaseResult.ItemNotFound -> {
+                        _statusBannerMessage.value = ArabicLabels.GENERIC_LOAD_ERROR
+                    }
+                }
+                onResult(result)
+            }.onFailure {
+                _statusBannerMessage.value = ArabicLabels.GENERIC_SAVE_ERROR
+            }
+        }
+    }
+
+    fun equipShopItem(
+        itemId: String,
+        onResult: (ShopEquipResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                val result = repository.equipShopItem(itemId)
+                when (result) {
+                    is ShopEquipResult.Success -> {
+                        _statusBannerMessage.value = "تم تفعيل «${result.item.title}» بنجاح!"
+                    }
+                    is ShopEquipResult.NotOwned -> {
+                        _statusBannerMessage.value = "اشترِ «${result.item.title}» أولاً لتتمكن من تفعيله."
+                    }
+                    ShopEquipResult.ItemNotFound -> {
+                        _statusBannerMessage.value = ArabicLabels.GENERIC_LOAD_ERROR
+                    }
+                }
+                onResult(result)
+            }.onFailure {
+                _statusBannerMessage.value = ArabicLabels.GENERIC_SAVE_ERROR
+            }
+        }
+    }
+
     private fun nextCelebrationEvent(intensity: CelebrationIntensity): CelebrationEvent {
         celebrationEventSeq += 1L
         return CelebrationEvent(id = celebrationEventSeq, intensity = intensity)
@@ -514,8 +583,9 @@ class SpellingViewModel(
             }
         }
 
+        val currentStudentName = journeyState.value.studentName
         if (evaluation.isMatch) {
-            val praisePhrase = feedbackPhraseManager.nextPraise()
+            val praisePhrase = feedbackPhraseManager.nextPraise(currentStudentName)
             val celebration = nextCelebrationEvent(CelebrationIntensity.CORRECT_ANSWER)
             _practiceSession.update { current ->
                 current?.copy(
@@ -541,7 +611,7 @@ class SpellingViewModel(
                 }
             }
         } else {
-            val mistakePhrase = feedbackPhraseManager.nextMistake()
+            val mistakePhrase = feedbackPhraseManager.nextMistake(currentStudentName)
             _practiceSession.update { current ->
                 current?.copy(
                     keyboardEmptyReminder = null,
@@ -601,7 +671,7 @@ class SpellingViewModel(
         val item = session.currentItem ?: return
         val isLastItem = session.isLastItem
         val feedbackMessage = session.lastFeedbackMessage?.takeIf { it.isNotBlank() }
-            ?: feedbackPhraseManager.nextMistake()
+            ?: feedbackPhraseManager.nextMistake(journeyState.value.studentName)
 
         _practiceSession.update { current ->
             if (current == null) return@update null
@@ -644,14 +714,15 @@ class SpellingViewModel(
         val item = session.currentItem ?: return
         val isLastItem = session.isLastItem
 
+        val currentStudentName = journeyState.value.studentName
         val (feedbackMessage, tone, celebration) = when (status) {
             SelfAssessmentStatus.MASTERED -> Triple(
-                feedbackPhraseManager.nextPraise(),
+                feedbackPhraseManager.nextPraise(currentStudentName),
                 FeedbackBannerTone.PRAISE,
                 nextCelebrationEvent(CelebrationIntensity.CORRECT_ANSWER)
             )
             SelfAssessmentStatus.MISTAKE -> Triple(
-                feedbackPhraseManager.nextMistake(),
+                feedbackPhraseManager.nextMistake(currentStudentName),
                 FeedbackBannerTone.ENCOURAGE,
                 null
             )
@@ -703,8 +774,9 @@ class SpellingViewModel(
     }
 
     private suspend fun finishCurrentSession(session: PracticeSessionState) {
+        val currentStudentName = journeyState.value.studentName
         if (session.isCustomReviewSession) {
-            val praise = feedbackPhraseManager.nextPraise()
+            val praise = feedbackPhraseManager.nextPraise(currentStudentName)
             val celebration = nextCelebrationEvent(CelebrationIntensity.STAGE_COMPLETE)
             _practiceSession.update { current ->
                 current?.copy(
@@ -723,9 +795,9 @@ class SpellingViewModel(
                 CelebrationIntensity.STAGE_COMPLETE
             }
             val spokenCelebration = if (result.dailyGoalReachedNow) {
-                FeedbackPhraseManager.DAILY_GOAL_CELEBRATION_SPEECH
+                feedbackPhraseManager.dailyGoalCelebrationSpeech(currentStudentName)
             } else {
-                feedbackPhraseManager.nextPraise()
+                feedbackPhraseManager.nextPraise(currentStudentName)
             }
             val celebration = nextCelebrationEvent(intensity)
             _practiceSession.update { current ->

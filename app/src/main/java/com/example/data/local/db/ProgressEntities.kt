@@ -44,10 +44,15 @@ data class JourneyMetaEntity(
     val dailyLessonsCompleted: Int = 0,
     val dailyGoalTarget: Int = DEFAULT_DAILY_GOAL_TARGET,
     val dailyGoalBonusClaimed: Boolean = false,
-    val celebrationAudioEnabled: Boolean = true
+    val celebrationAudioEnabled: Boolean = true,
+    val studentName: String = "",
+    val selectedAvatarId: String = com.example.data.model.ShopCatalog.DEFAULT_AVATAR_ID,
+    val selectedThemeId: String = com.example.data.model.ShopCatalog.DEFAULT_THEME_ID,
+    val selectedTitleId: String = com.example.data.model.ShopCatalog.DEFAULT_TITLE_ID,
+    val ownedShopItemIds: String = com.example.data.model.ShopCatalog.STARTER_OWNED_IDS_CSV
 ) {
     companion object {
-        const val CURRENT_PROGRESS_SCHEMA_VERSION = 5
+        const val CURRENT_PROGRESS_SCHEMA_VERSION = 6
         const val DEFAULT_DAILY_GOAL_TARGET = 2
         const val COINS_PER_CORRECT_ANSWER = 5
         const val COINS_PER_STAGE_COMPLETION = 20

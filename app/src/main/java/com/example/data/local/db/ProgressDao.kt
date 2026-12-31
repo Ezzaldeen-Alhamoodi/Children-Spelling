@@ -191,4 +191,73 @@ interface ProgressDao {
         if (customUnits.isNotEmpty()) upsertCustomUnits(customUnits)
         if (customWords.isNotEmpty()) upsertCustomWords(customWords)
     }
+
+    @Transaction
+    suspend fun updateStudentNameAtomic(cleanName: String, now: Long = System.currentTimeMillis()) {
+        val currentMeta = getJourneyMeta() ?: JourneyMetaEntity()
+        upsertJourneyMeta(
+            currentMeta.copy(
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
+                studentName = cleanName,
+                updatedAt = now
+            )
+        )
+    }
+
+    @Transaction
+    suspend fun purchaseShopItemAtomic(
+        item: com.example.data.model.ShopItem,
+        now: Long = System.currentTimeMillis()
+    ): com.example.data.model.ShopPurchaseResult {
+        val currentMeta = getJourneyMeta() ?: JourneyMetaEntity()
+        val owned = com.example.data.model.ShopCatalog.parseOwnedIds(currentMeta.ownedShopItemIds)
+        if (item.id in owned) {
+            return com.example.data.model.ShopPurchaseResult.AlreadyOwned(item)
+        }
+        val price = item.priceCoins.coerceAtLeast(0)
+        if (currentMeta.goldCoins < price) {
+            return com.example.data.model.ShopPurchaseResult.InsufficientCoins(
+                item = item,
+                missingCoins = price - currentMeta.goldCoins
+            )
+        }
+        val remaining = (currentMeta.goldCoins - price).coerceAtLeast(0)
+        val updatedOwnedCsv = com.example.data.model.ShopCatalog.serializeOwnedIds(owned + item.id)
+        upsertJourneyMeta(
+            currentMeta.copy(
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
+                goldCoins = remaining,
+                ownedShopItemIds = updatedOwnedCsv,
+                updatedAt = now
+            )
+        )
+        return com.example.data.model.ShopPurchaseResult.Success(
+            item = item,
+            remainingCoins = remaining
+        )
+    }
+
+    @Transaction
+    suspend fun equipShopItemAtomic(
+        item: com.example.data.model.ShopItem,
+        now: Long = System.currentTimeMillis()
+    ): com.example.data.model.ShopEquipResult {
+        val currentMeta = getJourneyMeta() ?: JourneyMetaEntity()
+        val owned = com.example.data.model.ShopCatalog.parseOwnedIds(currentMeta.ownedShopItemIds)
+        if (item.id !in owned) {
+            return com.example.data.model.ShopEquipResult.NotOwned(item)
+        }
+        val updated = when (item.category) {
+            com.example.data.model.ShopCategory.AVATAR -> currentMeta.copy(selectedAvatarId = item.id)
+            com.example.data.model.ShopCategory.THEME -> currentMeta.copy(selectedThemeId = item.id)
+            com.example.data.model.ShopCategory.TITLE -> currentMeta.copy(selectedTitleId = item.id)
+        }
+        upsertJourneyMeta(
+            updated.copy(
+                schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
+                updatedAt = now
+            )
+        )
+        return com.example.data.model.ShopEquipResult.Success(item)
+    }
 }

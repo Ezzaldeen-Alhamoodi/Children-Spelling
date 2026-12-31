@@ -521,7 +521,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
 
@@ -651,7 +652,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
 
@@ -1011,13 +1013,14 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
 
             val meta = migratedDb.progressDao().getJourneyMeta()
             assertNotNull(meta)
-            assertEquals(5, meta?.schemaVersion)
+            assertEquals(6, meta?.schemaVersion)
             assertEquals(JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION, meta?.schemaVersion)
             assertEquals(5, meta?.totalStars)
             assertEquals("U02_S2", meta?.lastStageId)
@@ -1166,7 +1169,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
             val repo1 = SpellingRepository(CurriculumLoader(context), db1.progressDao())
@@ -1186,7 +1190,8 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
             val repo2 = SpellingRepository(CurriculumLoader(context), db2.progressDao())
@@ -1894,13 +1899,14 @@ class SpellingJourneyRobolectricTest {
                     SpellingDatabase.MIGRATION_2_3,
                     SpellingDatabase.MIGRATION_3_4,
                     SpellingDatabase.MIGRATION_4_5,
-                    SpellingDatabase.MIGRATION_5_6
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
                 )
                 .build()
 
             val meta = migratedDb.progressDao().getJourneyMeta()
             assertNotNull(meta)
-            assertEquals(5, meta?.schemaVersion)
+            assertEquals(6, meta?.schemaVersion)
             assertEquals(JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION, meta?.schemaVersion)
             assertEquals(9, meta?.totalStars)
             assertEquals("U03", meta?.lastUnitId)
@@ -1910,6 +1916,10 @@ class SpellingJourneyRobolectricTest {
             assertEquals(2, meta?.dailyGoalTarget)
             assertFalse(meta?.dailyGoalBonusClaimed ?: true)
             assertTrue(meta?.celebrationAudioEnabled ?: false)
+            assertEquals("", meta?.studentName)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_AVATAR_ID, meta?.selectedAvatarId)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_THEME_ID, meta?.selectedThemeId)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_TITLE_ID, meta?.selectedTitleId)
 
             assertEquals(1, migratedDb.progressDao().observeCompletedStages().first().size)
             val practiced = migratedDb.progressDao().observePracticedItems().first()
@@ -1918,6 +1928,335 @@ class SpellingJourneyRobolectricTest {
             assertEquals(1, migratedDb.progressDao().observeReviewItems().first().size)
             assertEquals(1, migratedDb.progressDao().observeAchievements().first().size)
             assertEquals(1, migratedDb.progressDao().getCustomUnitsSnapshot().size)
+
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun studentProfileNameSanitizationFallbackGreetingAndNaturalEncouragementPersonalization() = runBlocking {
+        // 1. Default unset state uses graceful Arabic fallbacks
+        val initial = repository.observeJourneyOverview().first()
+        assertEquals("", initial.studentName)
+        assertEquals("أهلاً بك يا عبقري!", initial.greetingText)
+        assertEquals("بطل الإملاء", initial.displayName)
+
+        // 2. Saving a name trims extra whitespace cleanly
+        val savedTrimmed = repository.saveStudentName("   أحمد   ")
+        assertEquals("أحمد", savedTrimmed)
+        val afterSave = repository.observeJourneyOverview().first()
+        assertEquals("أحمد", afterSave.studentName)
+        assertEquals("أهلاً بك يا أحمد!", afterSave.greetingText)
+        assertEquals("أحمد", afterSave.displayName)
+
+        // 3. Long input is safely capped to MAX_STUDENT_NAME_LENGTH (25 chars)
+        val longName = "عبدالرحمن بن عبدالله بن محمد الطويل جداً"
+        val savedCapped = repository.saveStudentName(longName)
+        assertTrue(savedCapped.length <= com.example.data.model.ShopCatalog.MAX_STUDENT_NAME_LENGTH)
+        assertEquals(savedCapped, repository.observeJourneyOverview().first().studentName)
+
+        // 4. Clearing name restores graceful fallback with zero blank gaps
+        val cleared = repository.saveStudentName("    ")
+        assertEquals("", cleared)
+        val afterClear = repository.observeJourneyOverview().first()
+        assertEquals("أهلاً بك يا عبقري!", afterClear.greetingText)
+        assertEquals("بطل الإملاء", afterClear.displayName)
+
+        // 5. FeedbackPhraseManager lightly & naturally personalizes Arabic encouragement when name is set
+        val manager = com.example.audio.FeedbackPhraseManager(kotlin.random.Random(7))
+        val latinRegex = Regex("[A-Za-z]")
+        val praises = List(12) { manager.nextPraise("أحمد") }
+        val personalizedCount = praises.count { it.contains("أحمد") }
+        assertTrue("Expected natural partial personalization, got $personalizedCount", personalizedCount in 4..8)
+        praises.forEach { p ->
+            assertFalse("Latin characters found in personalized praise: $p", latinRegex.containsMatchIn(p))
+            assertFalse("Double 'يا' found in praise: $p", p.contains("يا يا"))
+        }
+        assertEquals("أنجزت هدف اليوم يا أحمد! بارك الله فيك!", manager.dailyGoalCelebrationSpeech("أحمد"))
+        assertEquals(com.example.audio.FeedbackPhraseManager.DAILY_GOAL_CELEBRATION_SPEECH, manager.dailyGoalCelebrationSpeech(""))
+    }
+
+    @Test
+    fun geniusShopAtomicPurchaseEquipGuardsBackupAndResetToStarterDefaults() = runBlocking {
+        val latinRegex = Regex("[A-Za-z]")
+        assertEquals(6, com.example.data.model.ShopCatalog.avatars.size)
+        assertEquals(5, com.example.data.model.ShopCatalog.themes.size)
+        assertEquals(5, com.example.data.model.ShopCatalog.titles.size)
+        com.example.data.model.ShopCatalog.allItems.forEach { item ->
+            assertFalse("Latin found in shop item title: ${item.title}", latinRegex.containsMatchIn(item.title))
+            assertFalse("Latin found in shop item description: ${item.description}", latinRegex.containsMatchIn(item.description))
+        }
+
+        // 1. Insufficient coins -> fails cleanly, ZERO coin deduction, item remains unowned
+        val failPurchase = repository.purchaseShopItem("avatar_smart_explorer")
+        assertTrue(failPurchase is com.example.data.model.ShopPurchaseResult.InsufficientCoins)
+        val insufficient = failPurchase as com.example.data.model.ShopPurchaseResult.InsufficientCoins
+        assertEquals(40, insufficient.missingCoins)
+        val afterFail = repository.observeJourneyOverview().first()
+        assertEquals(0, afterFail.goldCoins)
+        assertFalse("avatar_smart_explorer" in afterFail.ownedShopItemIds)
+
+        // 2. Equipping an unowned item is rejected and active selection does NOT change
+        val failEquip = repository.equipShopItem("theme_spring_garden")
+        assertTrue(failEquip is com.example.data.model.ShopEquipResult.NotOwned)
+        assertEquals(
+            com.example.data.model.ShopCatalog.DEFAULT_THEME_ID,
+            repository.observeJourneyOverview().first().selectedThemeId
+        )
+
+        // 3. Earn enough gold coins through real lessons (U01_S1..S4 + U02_S1..S4 -> 8*20 + 30 = 190 coins)
+        repository.completeStage("U01", "U01_S1")
+        repository.completeStage("U01", "U01_S2")
+        repository.completeStage("U01", "U01_S3")
+        repository.completeStage("U01", "U01_S4")
+        repository.completeStage("U02", "U02_S1")
+        repository.completeStage("U02", "U02_S2")
+        repository.completeStage("U02", "U02_S3")
+        repository.completeStage("U02", "U02_S4")
+        assertEquals(190, repository.observeJourneyOverview().first().goldCoins)
+
+        // 4. Atomic purchases across all 3 categories: 40 + 60 + 50 = 150 -> 40 coins left
+        val buyAvatar = repository.purchaseShopItem("avatar_smart_explorer")
+        assertTrue(buyAvatar is com.example.data.model.ShopPurchaseResult.Success)
+        assertEquals(150, (buyAvatar as com.example.data.model.ShopPurchaseResult.Success).remainingCoins)
+
+        // Double-purchase guard -> AlreadyOwned with ZERO extra deduction!
+        val doubleBuy = repository.purchaseShopItem("avatar_smart_explorer")
+        assertTrue(doubleBuy is com.example.data.model.ShopPurchaseResult.AlreadyOwned)
+        assertEquals(150, repository.observeJourneyOverview().first().goldCoins)
+
+        val buyTheme = repository.purchaseShopItem("theme_spring_garden")
+        assertTrue(buyTheme is com.example.data.model.ShopPurchaseResult.Success)
+        assertEquals(90, (buyTheme as com.example.data.model.ShopPurchaseResult.Success).remainingCoins)
+
+        val buyTitle = repository.purchaseShopItem("title_dad_knight")
+        assertTrue(buyTitle is com.example.data.model.ShopPurchaseResult.Success)
+        assertEquals(40, (buyTitle as com.example.data.model.ShopPurchaseResult.Success).remainingCoins)
+
+        // 5. Equip all 3 owned items & save name
+        repository.saveStudentName("سارة")
+        assertTrue(repository.equipShopItem("avatar_smart_explorer") is com.example.data.model.ShopEquipResult.Success)
+        assertTrue(repository.equipShopItem("theme_spring_garden") is com.example.data.model.ShopEquipResult.Success)
+        assertTrue(repository.equipShopItem("title_dad_knight") is com.example.data.model.ShopEquipResult.Success)
+
+        val customized = repository.observeJourneyOverview().first()
+        assertEquals("سارة", customized.studentName)
+        assertEquals(40, customized.goldCoins)
+        assertEquals("avatar_smart_explorer", customized.selectedAvatarId)
+        assertEquals("theme_spring_garden", customized.selectedThemeId)
+        assertEquals("title_dad_knight", customized.selectedTitleId)
+        assertTrue("avatar_smart_explorer" in customized.ownedShopItemIds)
+        assertTrue("theme_spring_garden" in customized.ownedShopItemIds)
+        assertTrue("title_dad_knight" in customized.ownedShopItemIds)
+
+        // Distinct primary colors for all 5 dynamic app themes
+        val lightPrimaryColors = com.example.data.model.ShopCatalog.themes
+            .map { com.example.ui.theme.colorSchemeForTheme(it.id, darkTheme = false).primary }
+            .toSet()
+        assertEquals(5, lightPrimaryColors.size)
+
+        // 6. Export backup -> Reset all progress -> Verify starter defaults restored -> Restore backup
+        val backupJson = ProgressBackupSerializer.encode(repository.exportBackupPayload())
+        repository.resetAllProgress()
+        val afterReset = repository.observeJourneyOverview().first()
+        assertEquals("", afterReset.studentName)
+        assertEquals(0, afterReset.goldCoins)
+        assertEquals(0, afterReset.totalStars)
+        assertEquals(com.example.data.model.ShopCatalog.DEFAULT_AVATAR_ID, afterReset.selectedAvatarId)
+        assertEquals(com.example.data.model.ShopCatalog.DEFAULT_THEME_ID, afterReset.selectedThemeId)
+        assertEquals(com.example.data.model.ShopCatalog.DEFAULT_TITLE_ID, afterReset.selectedTitleId)
+        assertEquals(com.example.data.model.ShopCatalog.starterItemIds, afterReset.ownedShopItemIds)
+
+        val validated = ProgressBackupSerializer.parseAndValidate(backupJson) as BackupValidationResult.Valid
+        repository.restoreBackupPayload(validated.payload, BackupRestoreMode.OVERWRITE)
+        val restored = repository.observeJourneyOverview().first()
+        assertEquals("سارة", restored.studentName)
+        assertEquals(40, restored.goldCoins)
+        assertEquals("avatar_smart_explorer", restored.selectedAvatarId)
+        assertEquals("theme_spring_garden", restored.selectedThemeId)
+        assertEquals("title_dad_knight", restored.selectedTitleId)
+    }
+
+    @Test
+    fun roomMigrationFromV6ToV7PreservesAllProgressAndAddsProfileAndShopFields() {
+        runBlocking {
+            val dbName = "test_migration_v6_to_v7_db"
+            context.deleteDatabase(dbName)
+            val dbFile = context.getDatabasePath(dbName)
+            dbFile.parentFile?.mkdirs()
+
+            // Create a real SQLite v6 database matching schema before Instruction 14
+            val rawDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `journey_meta` (
+                    `id` INTEGER NOT NULL,
+                    `schemaVersion` INTEGER NOT NULL,
+                    `lastUnitId` TEXT NOT NULL,
+                    `lastStageId` TEXT NOT NULL,
+                    `totalStars` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    `goldCoins` INTEGER NOT NULL DEFAULT 0,
+                    `dailyGoalDate` TEXT NOT NULL DEFAULT '',
+                    `dailyLessonsCompleted` INTEGER NOT NULL DEFAULT 0,
+                    `dailyGoalTarget` INTEGER NOT NULL DEFAULT 2,
+                    `dailyGoalBonusClaimed` INTEGER NOT NULL DEFAULT 0,
+                    `celebrationAudioEnabled` INTEGER NOT NULL DEFAULT 1,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `completed_stages` (
+                    `stageId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `completedAt` INTEGER NOT NULL,
+                    `starsAwarded` INTEGER NOT NULL,
+                    PRIMARY KEY(`stageId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `practiced_items` (
+                    `itemId` TEXT NOT NULL,
+                    `itemType` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `stageId` TEXT NOT NULL,
+                    `practicedCount` INTEGER NOT NULL,
+                    `lastPracticedAt` INTEGER NOT NULL,
+                    `assessmentStatus` TEXT NOT NULL DEFAULT 'MASTERED',
+                    `lastPracticeMode` TEXT NOT NULL DEFAULT 'NOTEBOOK',
+                    PRIMARY KEY(`itemId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `review_items` (
+                    `itemId` TEXT NOT NULL,
+                    `itemType` TEXT NOT NULL,
+                    `addedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`itemId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `achievements` (
+                    `achievementId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `unlockedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`achievementId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `custom_units` (
+                    `unitId` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`unitId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `custom_words` (
+                    `wordId` TEXT NOT NULL,
+                    `unitId` TEXT NOT NULL,
+                    `word` TEXT NOT NULL,
+                    `displayWord` TEXT NOT NULL,
+                    `ruleHint` TEXT,
+                    `highlightPart` TEXT,
+                    `customAudioPath` TEXT,
+                    `sortOrder` INTEGER NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`wordId`)
+                )
+                """.trimIndent()
+            )
+            rawDb.execSQL("CREATE INDEX IF NOT EXISTS `index_custom_words_unitId` ON `custom_words` (`unitId`)")
+
+            // Seed real child progress from Room v6 (schemaVersion = 5, 85 gold coins, 12 stars, daily goal reached)
+            rawDb.execSQL(
+                """
+                INSERT INTO journey_meta (
+                    id, schemaVersion, lastUnitId, lastStageId, totalStars, updatedAt,
+                    goldCoins, dailyGoalDate, dailyLessonsCompleted, dailyGoalTarget,
+                    dailyGoalBonusClaimed, celebrationAudioEnabled
+                ) VALUES (1, 5, 'U04', 'U04_S3', 12, 1700000000000, 85, '2026-05-10', 2, 2, 1, 0)
+                """.trimIndent()
+            )
+            rawDb.execSQL(
+                "INSERT INTO completed_stages (stageId, unitId, completedAt, starsAwarded) VALUES ('U01_S1', 'U01', 1700000000000, 1)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO practiced_items (itemId, itemType, unitId, stageId, practicedCount, lastPracticedAt, assessmentStatus, lastPracticeMode) VALUES ('W001', 'WORD', 'U01', 'U01_S1', 3, 1700000000000, 'MASTERED', 'KEYBOARD')"
+            )
+            rawDb.execSQL(
+                "INSERT INTO review_items (itemId, itemType, addedAt) VALUES ('W004', 'WORD', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO achievements (achievementId, unitId, title, description, unlockedAt) VALUES ('ACH_U01', 'U01', 'وسام بطل الهمزة', 'أكملت الوحدة الأولى بنجاح', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO custom_units (unitId, title, createdAt) VALUES ('CU_1', 'إملاء الأسبوع', 1700000000000)"
+            )
+            rawDb.execSQL(
+                "INSERT INTO custom_words (wordId, unitId, word, displayWord, ruleHint, highlightPart, customAudioPath, sortOrder, createdAt) VALUES ('CW_1', 'CU_1', 'قلم', 'قَلَم', NULL, NULL, NULL, 0, 1700000000000)"
+            )
+            rawDb.version = 6
+            rawDb.close()
+
+            // Open with Room v7 + full non-destructive migration chain
+            val migratedDb = Room.databaseBuilder(context, SpellingDatabase::class.java, dbName)
+                .allowMainThreadQueries()
+                .addMigrations(
+                    SpellingDatabase.MIGRATION_1_2,
+                    SpellingDatabase.MIGRATION_2_3,
+                    SpellingDatabase.MIGRATION_3_4,
+                    SpellingDatabase.MIGRATION_4_5,
+                    SpellingDatabase.MIGRATION_5_6,
+                    SpellingDatabase.MIGRATION_6_7
+                )
+                .build()
+
+            val meta = migratedDb.progressDao().getJourneyMeta()
+            assertNotNull(meta)
+            assertEquals(6, meta?.schemaVersion)
+            assertEquals(JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION, meta?.schemaVersion)
+            assertEquals(12, meta?.totalStars)
+            assertEquals("U04", meta?.lastUnitId)
+            assertEquals("U04_S3", meta?.lastStageId)
+            assertEquals(85, meta?.goldCoins)
+            assertEquals("2026-05-10", meta?.dailyGoalDate)
+            assertEquals(2, meta?.dailyLessonsCompleted)
+            assertEquals(2, meta?.dailyGoalTarget)
+            assertTrue(meta?.dailyGoalBonusClaimed ?: false)
+            assertFalse(meta?.celebrationAudioEnabled ?: true)
+            assertEquals("", meta?.studentName)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_AVATAR_ID, meta?.selectedAvatarId)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_THEME_ID, meta?.selectedThemeId)
+            assertEquals(com.example.data.model.ShopCatalog.DEFAULT_TITLE_ID, meta?.selectedTitleId)
+            assertEquals(com.example.data.model.ShopCatalog.STARTER_OWNED_IDS_CSV, meta?.ownedShopItemIds)
+
+            assertEquals(1, migratedDb.progressDao().observeCompletedStages().first().size)
+            assertEquals(1, migratedDb.progressDao().observePracticedItems().first().size)
+            assertEquals(1, migratedDb.progressDao().observeReviewItems().first().size)
+            assertEquals(1, migratedDb.progressDao().observeAchievements().first().size)
+            assertEquals(1, migratedDb.progressDao().getCustomUnitsSnapshot().size)
+
+            // Verify immediate shop purchase works on migrated v7 DB using preserved 85 coins!
+            val migratedRepo = SpellingRepository(CurriculumLoader(context), migratedDb.progressDao())
+            val buyResult = migratedRepo.purchaseShopItem("avatar_smart_explorer")
+            assertTrue(buyResult is com.example.data.model.ShopPurchaseResult.Success)
+            assertEquals(45, (buyResult as com.example.data.model.ShopPurchaseResult.Success).remainingCoins)
 
             migratedDb.close()
             context.deleteDatabase(dbName)

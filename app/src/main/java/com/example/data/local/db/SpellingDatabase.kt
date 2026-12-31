@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomUnitEntity::class,
         CustomWordEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class SpellingDatabase : RoomDatabase() {
@@ -141,6 +141,35 @@ abstract class SpellingDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Safe non-destructive migration from Room v6 to v7 adding Student Profile
+         * (studentName) and Genius Shop fields (selectedAvatarId, selectedThemeId,
+         * selectedTitleId, ownedShopItemIds) to journey_meta while bumping schemaVersion to 6
+         * and preserving all existing progress, stars, gold coins, and daily goal data.
+         */
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN studentName TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN selectedAvatarId TEXT NOT NULL DEFAULT 'avatar_little_genius'"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN selectedThemeId TEXT NOT NULL DEFAULT 'theme_bright_morning'"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN selectedTitleId TEXT NOT NULL DEFAULT 'title_spelling_hero'"
+                )
+                db.execSQL(
+                    "ALTER TABLE journey_meta ADD COLUMN ownedShopItemIds TEXT NOT NULL DEFAULT 'avatar_little_genius,theme_bright_morning,title_spelling_hero'"
+                )
+                db.execSQL(
+                    "UPDATE journey_meta SET schemaVersion = 6 WHERE id = 1"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: SpellingDatabase? = null
 
@@ -156,10 +185,18 @@ abstract class SpellingDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
                     .also { INSTANCE = it }
+            }
+        }
+
+        internal fun resetInstanceForTests() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
             }
         }
     }

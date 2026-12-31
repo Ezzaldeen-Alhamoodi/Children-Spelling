@@ -30,6 +30,11 @@ class BackupStorageCoordinator(
             goldCoins = meta.goldCoins,
             lastUnitId = meta.lastUnitId,
             lastStageId = meta.lastStageId,
+            studentName = meta.studentName,
+            selectedAvatarId = meta.selectedAvatarId,
+            selectedThemeId = meta.selectedThemeId,
+            selectedTitleId = meta.selectedTitleId,
+            ownedShopItemIds = com.example.data.model.ShopCatalog.parseOwnedIds(meta.ownedShopItemIds).sorted(),
             completedStages = completedStages.map {
                 BackupCompletedStage(
                     stageId = it.stageId,
@@ -153,6 +158,10 @@ class BackupStorageCoordinator(
         when (mode) {
             BackupRestoreMode.OVERWRITE -> {
                 val existingMeta = progressDao.getJourneyMeta()
+                val restoredOwned = com.example.data.model.ShopCatalog.serializeOwnedIds(
+                    payload.ownedShopItemIds.toSet()
+                )
+                val restoredOwnedSet = com.example.data.model.ShopCatalog.parseOwnedIds(restoredOwned)
                 val restoredMeta = JourneyMetaEntity(
                     id = 1,
                     schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
@@ -161,7 +170,15 @@ class BackupStorageCoordinator(
                     totalStars = maxOf(payload.totalStars, incomingStages.sumOf { it.starsAwarded }),
                     updatedAt = System.currentTimeMillis(),
                     goldCoins = maxOf(0, payload.goldCoins),
-                    celebrationAudioEnabled = existingMeta?.celebrationAudioEnabled ?: true
+                    celebrationAudioEnabled = existingMeta?.celebrationAudioEnabled ?: true,
+                    studentName = com.example.data.model.ShopCatalog.sanitizeStudentName(payload.studentName),
+                    selectedAvatarId = payload.selectedAvatarId.takeIf { it in restoredOwnedSet }
+                        ?: com.example.data.model.ShopCatalog.DEFAULT_AVATAR_ID,
+                    selectedThemeId = payload.selectedThemeId.takeIf { it in restoredOwnedSet }
+                        ?: com.example.data.model.ShopCatalog.DEFAULT_THEME_ID,
+                    selectedTitleId = payload.selectedTitleId.takeIf { it in restoredOwnedSet }
+                        ?: com.example.data.model.ShopCatalog.DEFAULT_TITLE_ID,
+                    ownedShopItemIds = restoredOwned
                 )
                 progressDao.replaceAllFromBackup(
                     meta = restoredMeta,
@@ -218,11 +235,19 @@ class BackupStorageCoordinator(
                     mergedStages.values.sumOf { it.starsAwarded }
                 )
 
+                val mergedOwnedSet = com.example.data.model.ShopCatalog.parseOwnedIds(currentMeta.ownedShopItemIds) +
+                    com.example.data.model.ShopCatalog.parseOwnedIds(payload.ownedShopItemIds.joinToString(","))
+                val mergedName = currentMeta.studentName.ifBlank {
+                    com.example.data.model.ShopCatalog.sanitizeStudentName(payload.studentName)
+                }
+
                 progressDao.upsertJourneyMeta(
                     currentMeta.copy(
                         schemaVersion = JourneyMetaEntity.CURRENT_PROGRESS_SCHEMA_VERSION,
                         totalStars = mergedStars,
                         goldCoins = maxOf(currentMeta.goldCoins, payload.goldCoins),
+                        studentName = mergedName,
+                        ownedShopItemIds = com.example.data.model.ShopCatalog.serializeOwnedIds(mergedOwnedSet),
                         updatedAt = System.currentTimeMillis()
                     )
                 )
